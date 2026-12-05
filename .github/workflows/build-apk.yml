@@ -1,5 +1,3 @@
-Build apk
- · YML
 name: Build APK
  
 on:
