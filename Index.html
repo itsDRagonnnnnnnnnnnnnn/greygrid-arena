@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#333640" />
+<title>GreyGrid Arena</title>
+<style>
+  :root { --cyan:#66e8ed; --glass:rgba(14,17,23,.72); --line:rgba(255,255,255,.22); --red:#e34e57; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#333640; color:#fff; font-family:Inter,system-ui,Arial,sans-serif; touch-action:none; }
+  #game { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; user-select:none; }
+  .panel { background:var(--glass); border:1px solid var(--line); box-shadow:0 8px 28px #0003; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  #topbar { position:absolute; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(560px,calc(100% - 22px)); height:48px; border-radius:13px; display:flex; align-items:center; gap:7px; padding:6px; pointer-events:auto; }
+  #chatInput { min-width:0; flex:1; height:100%; border:0; outline:0; color:#fff; background:transparent; padding:0 10px; font-size:14px; }
+  #chatInput::placeholder { color:#c0c4cd; }
+  .topBtn { height:34px; min-width:38px; border-radius:9px; border:1px solid #ffffff24; background:#ffffff12; color:white; font-size:15px; }
+  #sendBtn { padding:0 13px; font-weight:700; background:#d94c56; border-color:#ff8b90; }
+  #chatFeed { position:absolute; left:14px; top:38%; width:min(310px,53vw); display:flex; flex-direction:column; gap:6px; align-items:flex-start; pointer-events:none; }
+  .chatLine { padding:7px 10px; max-width:100%; overflow-wrap:anywhere; border-radius:9px; font-size:13px; line-height:1.25; color:#f2f4f8; background:rgba(8,10,14,.62); border-left:3px solid #69dce2; text-shadow:0 1px 2px #000; animation:chatIn .2s ease-out; }
+  .chatLine.system { border-left-color:#e3ba61; color:#ffe8b2; }
+  @keyframes chatIn { from { opacity:0; transform:translateX(-9px); } to {opacity:1;transform:translateX(0);} }
+  #coords { position:absolute; top:68px; left:14px; font:11px ui-monospace,monospace; color:#e4e8ee; text-shadow:0 1px 3px #000; opacity:.8; }
+  #crosshair { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:24px; height:24px; border:2px solid #111a; border-radius:50%; opacity:.7; }
+  #crosshair:before,#crosshair:after { content:""; position:absolute; background:#151a21; opacity:.7; }
+  #crosshair:before { width:2px;height:34px;left:9px;top:-7px; }
+  #crosshair:after { height:2px;width:34px;left:-7px;top:9px; }
+  #scopeOverlay { position:absolute; inset:0; display:none; background:radial-gradient(circle at center,transparent 0 20%,rgba(0,0,0,.48) 20.5% 100%); }
+  #scopeOverlay:before { content:""; position:absolute; width:min(70vw,70vh); aspect-ratio:1; border:2px solid #c9d3dcaa; border-radius:50%; left:50%;top:50%;transform:translate(-50%,-50%); box-shadow:0 0 0 999px #0005; }
+  #scopeOverlay:after { content:""; position:absolute; left:50%;top:50%;width:1px;height:min(70vw,70vh);background:#d8e1e899;transform:translate(-50%,-50%); box-shadow:0 0 0 0 #fff; }
+  #scopeLabel { position:absolute; top:calc(50% + min(35vw,35vh) + 12px); left:50%; transform:translateX(-50%); color:#dce5eb; font:11px ui-monospace,monospace; letter-spacing:2px; }
+  #leftControls { position:absolute; left:max(15px,env(safe-area-inset-left)); bottom:max(18px,env(safe-area-inset-bottom)); width:142px;height:142px; pointer-events:auto; }
+  #joyBase { position:absolute; inset:0; border:3px solid #10151d77; border-radius:50%; background:#11151b25; box-shadow:inset 0 0 16px #0002; }
+  #joyKnob { position:absolute; width:67px;height:67px; left:50%;top:50%; transform:translate(-50%,-50%); border-radius:50%; background:rgba(12,15,21,.58); border:2px solid #ffffff20; box-shadow:0 4px 15px #0004; }
+  #rightControls { position:absolute; right:max(15px,env(safe-area-inset-right)); bottom:max(18px,env(safe-area-inset-bottom)); width:190px;height:184px; pointer-events:none; }
+  .action { position:absolute; display:flex;align-items:center;justify-content:center; flex-direction:column; gap:2px; color:#fff; border:1px solid #ffffff45; background:rgba(20,23,31,.62); border-radius:50%; box-shadow:0 5px 18px #0004; pointer-events:auto; touch-action:none; font-size:23px; }
+  .action small { font-size:9px; font-weight:800; letter-spacing:.7px; }
+  #jumpBtn { width:62px;height:62px; right:4px;top:0; }
+  #slideBtn { width:54px;height:54px; right:75px;top:44px;font-size:21px; }
+  #scopeBtn { width:48px;height:48px; right:0;top:84px;font-size:19px; }
+  #shootBtn { width:76px;height:76px; right:0;bottom:0; background:rgba(190,54,62,.78); border:2px solid #ff9298; font-size:25px; }
+  #switchBtn { position:absolute; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:60px;height:60px; border-radius:50%; color:#fff; font-size:25px; pointer-events:auto; border:2px solid #e5e8ec99; background:rgba(26,29,36,.8); box-shadow:0 5px 20px #0005; }
+  #weaponLabel { position:absolute; left:50%; bottom:max(90px,calc(env(safe-area-inset-bottom) + 86px)); transform:translateX(-50%); font-size:10px; letter-spacing:2px; font-weight:800; color:#f3f5f7; text-shadow:0 2px 5px #000; white-space:nowrap; }
+  #hint { position:absolute; right:14px;top:70px; font-size:10px;color:#e2e5ec;opacity:.75;text-align:right; text-shadow:0 1px 4px #000; }
+  #toast { position:absolute; left:50%; top:18%; transform:translate(-50%,-8px); background:#111821d9;border:1px solid #ffffff35;border-radius:9px;padding:8px 12px;font-size:12px;opacity:0;transition:.2s; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #fullscreenBtn { position:absolute; right:12px;top:max(10px,env(safe-area-inset-top)); width:36px;height:36px;border-radius:10px;color:white;background:#10141cb8;border:1px solid #ffffff35;pointer-events:auto;font-size:17px; }
+  #desktopHint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); color:#dce1e8aa; font-size:10px; white-space:nowrap; display:none; }
+  @media (pointer:fine) { #desktopHint { display:block; } #leftControls { opacity:.55; } #rightControls { opacity:.72; } }
+  @media (max-width:600px) { #leftControls{width:125px;height:125px;} #joyKnob{width:59px;height:59px;} #rightControls{width:166px;height:171px;} #jumpBtn{width:56px;height:56px;} #slideBtn{right:68px;width:49px;height:49px;} #shootBtn{width:70px;height:70px;} #scopeBtn{top:78px;} #coords{top:65px;} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="topbar" class="panel">
+    <span style="font-size:16px;padding-left:7px">▤</span>
+    <input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or command..." />
+    <button class="topBtn" id="sendBtn">SEND</button>
+  </div>
+  <button id="fullscreenBtn" title="Fullscreen">⛶</button>
+  <div id="coords">(0.00, 0.00, 0.00)</div>
+  <div id="hint">GREYGRID ARENA<br>WASD / ARROWS · DRAG TO LOOK</div>
+  <div id="chatFeed" aria-live="polite"></div>
+  <div id="crosshair"></div>
+  <div id="scopeOverlay"><div id="scopeLabel">SCOPED VIEW</div></div>
+  <div id="toast"></div>
+  <div id="leftControls"><div id="joyBase"></div><div id="joyKnob"></div></div>
+  <div id="rightControls">
+    <button class="action" id="jumpBtn"><span>↑</span><small>JUMP</small></button>
+    <button class="action" id="slideBtn"><span>⇣</span><small>SLIDE</small></button>
+    <button class="action" id="scopeBtn"><span>◎</span><small>SCOPE</small></button>
+    <button class="action" id="shootBtn"><span>✹</span><small>SHOOT</small></button>
+  </div>
+  <div id="weaponLabel">EQUIPPED · BLASTER</div>
+  <button id="switchBtn" title="Change item">⟳</button>
+  <div id="desktopHint">WASD to move · SPACE jump · SHIFT slide · Q switch · E scope · CLICK / F shoot · ENTER chat</div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x687282);
+scene.fog = new THREE.Fog(0x687282, 34, 125);
+const camera = new THREE.PerspectiveCamera(64, innerWidth/innerHeight, .1, 220);
+let cameraYaw = 0, scoped = false;
+
+scene.add(new THREE.HemisphereLight(0xc9e3f1, 0x252833, 1.55));
+const sun = new THREE.DirectionalLight(0xffffff, 2.15);
+sun.position.set(-8,18,10); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-35; sun.shadow.camera.right=35; sun.shadow.camera.top=35; sun.shadow.camera.bottom=-35;
+scene.add(sun);
+
+// Broad, dark practice floor with the reference image's perspective grid.
+const floorMat = new THREE.MeshStandardMaterial({color:0x41434c, roughness:1, metalness:0});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(240,240), floorMat);
+floor.rotation.x=-Math.PI/2; floor.position.y=-.035; floor.receiveShadow=true; scene.add(floor);
+const grid = new THREE.GridHelper(240, 60, 0x9299a4, 0x737b88);
+grid.position.y=.008;
+grid.material.transparent=true; grid.material.opacity=.24; grid.material.depthWrite=false; scene.add(grid);
+
+// A tall white practice panel and a few quiet distant obstacles.
+const wall = new THREE.Mesh(new THREE.BoxGeometry(.42,4.6,2.3), new THREE.MeshStandardMaterial({color:0xe5e7e8, roughness:.8}));
+wall.position.set(2.5,2.3,-17); wall.castShadow=true; wall.receiveShadow=true; scene.add(wall);
+const ramp = new THREE.Mesh(new THREE.BoxGeometry(8,.35,4), new THREE.MeshStandardMaterial({color:0x515660,roughness:1}));
+ramp.position.set(12,.42,-21); ramp.rotation.x=-.15; ramp.rotation.z=-.13; ramp.castShadow=true; ramp.receiveShadow=true; scene.add(ramp);
+for(let i=0;i<8;i++){
+  const block=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),new THREE.MeshStandardMaterial({color:0x555b66,roughness:1}));
+  block.position.set((i%4-1.5)*7, .6, -30-Math.floor(i/4)*8); block.castShadow=true; scene.add(block);
+}
+
+const cyanMat = new THREE.MeshStandardMaterial({color:0x54d5dc, roughness:.48, metalness:.15});
+const cyanLight = new THREE.MeshStandardMaterial({color:0x83f3f2, roughness:.4, metalness:.12});
+const darkMat = new THREE.MeshStandardMaterial({color:0x17212b, roughness:.72});
+const goldMat = new THREE.MeshStandardMaterial({color:0xb99139, metalness:.55, roughness:.34});
+const silverMat = new THREE.MeshStandardMaterial({color:0xbccbd4, metalness:.75, roughness:.24});
+const gunMat = new THREE.MeshStandardMaterial({color:0x222b35, metalness:.55, roughness:.38});
+
+function capsuleBetween(a,b,r,mat,parent){
+  const va=new THREE.Vector3(...a), vb=new THREE.Vector3(...b), d=new THREE.Vector3().subVectors(vb,va);
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.01,d.length()-2*r), 4, 8),mat);
+  mesh.position.copy(va).add(vb).multiplyScalar(.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+}
+function makeHumanoid(isClone=false){
+  const root=new THREE.Group(); scene.add(root);
+  const rig=new THREE.Group(); root.add(rig);
+  // Rounded mannequin construction, built from simple geometry so the file has no model assets.
+  const pelvis=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),cyanMat); pelvis.scale.set(1,.72,.68); pelvis.position.y=1.02; rig.add(pelvis); pelvis.castShadow=true;
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.72,5,12),cyanMat); torso.position.y=1.72; torso.scale.set(1.02,1,.7); torso.castShadow=true; rig.add(torso);
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),cyanLight); chest.scale.set(1.08,.58,.7); chest.position.set(0,1.95,.015); rig.add(chest); chest.castShadow=true;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.235,18,14),cyanLight); head.position.set(0,2.48,.01); head.scale.set(.92,1.12,.88); head.castShadow=true; rig.add(head);
+  const faceplate=new THREE.Mesh(new THREE.BoxGeometry(.18,.12,.025),darkMat); faceplate.position.set(0,2.49,-.215); rig.add(faceplate);
+  // A thin gold strip running down the back, visible while following the character.
+  const spine=new THREE.Mesh(new THREE.BoxGeometry(.09,.85,.055),goldMat); spine.position.set(0,1.72,.24); rig.add(spine);
+  const shoulderL=new THREE.Group(); shoulderL.position.set(-.38,2.05,0); rig.add(shoulderL);
+  const shoulderR=new THREE.Group(); shoulderR.position.set(.38,2.05,0); rig.add(shoulderR);
+  const hipL=new THREE.Group(); hipL.position.set(-.18,.92,0); rig.add(hipL);
+  const hipR=new THREE.Group(); hipR.position.set(.18,.92,0); rig.add(hipR);
+  capsuleBetween([0,0,0],[0,-.48,0],.115,cyanMat,shoulderL);
+  capsuleBetween([0,-.43,0],[0,-.82,.035],.09,cyanLight,shoulderL);
+  capsuleBetween([0,0,0],[0,-.48,0],.115,cyanMat,shoulderR);
+  capsuleBetween([0,-.43,0],[0,-.82,.035],.09,cyanLight,shoulderR);
+  const handL=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),cyanMat); handL.position.set(0,-.86,.035); shoulderL.add(handL);
+  const handR=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),cyanMat); handR.position.set(0,-.86,.035); shoulderR.add(handR);
+  capsuleBetween([0,0,0],[0,-.48,0],.145,cyanMat,hipL);
+  capsuleBetween([0,-.43,0],[0,-.88,.06],.105,cyanLight,hipL);
+  capsuleBetween([0,0,0],[0,-.48,0],.145,cyanMat,hipR);
+  capsuleBetween([0,-.43,0],[0,-.88,.06],.105,cyanLight,hipR);
+  const footL=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.38),darkMat); footL.position.set(0,-.91,.12); hipL.add(footL);
+  const footR=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.38),darkMat); footR.position.set(0,-.91,.12); hipR.add(footR);
+  // The held item is parented to the right hand group.
+  const weaponPivot=new THREE.Group(); weaponPivot.position.set(0,-.72,.09); shoulderR.add(weaponPivot);
+  const blaster=new THREE.Group(); weaponPivot.add(blaster);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.48),gunMat); body.position.set(0,-.02,-.19); blaster.add(body);
+  const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.28,10),silverMat); barrel.rotation.x=Math.PI/2; barrel.position.set(0,.015,-.51); blaster.add(barrel);
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(.11,.24,.12),gunMat); grip.position.set(0,-.17,-.12); grip.rotation.x=-.2; blaster.add(grip);
+  const blade=new THREE.Group(); weaponPivot.add(blade); blade.visible=false;
+  const bladeMesh=new THREE.Mesh(new THREE.BoxGeometry(.075,.075,1.15),silverMat); bladeMesh.position.set(0,.02,-.66); blade.add(bladeMesh);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.055,.19,4),silverMat); tip.rotation.x=Math.PI/2; tip.position.set(0,.02,-1.32); blade.add(tip);
+  const guard=new THREE.Mesh(new THREE.BoxGeometry(.34,.09,.12),goldMat); guard.position.set(0,0,-.09); blade.add(guard);
+  const handle=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.38,9),darkMat); handle.rotation.x=Math.PI/2; handle.position.set(0,0,.12); blade.add(handle);
+  const character={root,rig,shoulderL,shoulderR,hipL,hipR,weaponPivot,blaster,blade,head,isClone,phase:Math.random()*6,sliding:false,swing:0,swap:0,moveBlend:0};
+  if(isClone) { root.scale.setScalar(.98); }
+  return character;
+}
+const player=makeHumanoid(false); player.root.position.set(0,0,0);
+const clones=[];
+
+const bullets=[];
+function makeProjectile(origin, direction){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),new THREE.MeshBasicMaterial({color:0x9ffcff}));
+  mesh.position.copy(origin); scene.add(mesh);
+  const glow=new THREE.PointLight(0x7afaff,1.4,2); mesh.add(glow);
+  bullets.push({mesh,velocity:direction.clone().multiplyScalar(31),life:1.6});
+}
+function forwardFor(character){return new THREE.Vector3(Math.sin(character.root.rotation.y),0,-Math.cos(character.root.rotation.y)).normalize();}
+function shoot(){
+  if(currentWeapon==='katana'){ player.swing=1; showToast('KATANA SWING'); return; }
+  const f=forwardFor(player); const start=player.root.position.clone().add(new THREE.Vector3(0,1.55,0)).add(f.clone().multiplyScalar(.75));
+  makeProjectile(start,f); player.swap=Math.max(player.swap,.1);
+}
+let currentWeapon='blaster';
+function setWeapon(){
+  currentWeapon=currentWeapon==='blaster'?'katana':'blaster';
+  player.swap=1;
+  player.blaster.visible=currentWeapon==='blaster'; player.blade.visible=currentWeapon==='katana';
+  document.getElementById('weaponLabel').textContent='EQUIPPED · '+(currentWeapon==='blaster'?'BLASTER':'KATANA');
+  showToast(currentWeapon==='blaster'?'BLASTER EQUIPPED':'KATANA EQUIPPED');
+}
+
+const input={x:0,y:0,keys:{},jump:false,slide:false};
+let verticalVelocity=0, onGround=true, slideTimer=0, fireTimer=0;
+const joyBase=document.getElementById('joyBase'), joyKnob=document.getElementById('joyKnob');
+let joyPointer=null;
+function setJoy(e){
+  const r=joyBase.getBoundingClientRect(); const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy; const max=r.width*.34; const len=Math.hypot(dx,dy);
+  if(len>max){dx=dx/len*max;dy=dy/len*max;}
+  input.x=dx/max; input.y=dy/max;
+  joyKnob.style.left=`calc(50% + ${dx}px)`; joyKnob.style.top=`calc(50% + ${dy}px)`;
+}
+joyBase.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joyBase.setPointerCapture(e.pointerId);setJoy(e);});
+joyBase.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)setJoy(e);});
+function releaseJoy(e){if(e.pointerId===joyPointer){joyPointer=null;input.x=0;input.y=0;joyKnob.style.left='50%';joyKnob.style.top='50%';}}
+joyBase.addEventListener('pointerup',releaseJoy);joyBase.addEventListener('pointercancel',releaseJoy);
+
+function bindHold(id,fn){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn();});}
+bindHold('jumpBtn',jump); bindHold('slideBtn',slide); bindHold('shootBtn',shoot);
+document.getElementById('scopeBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleScope();});
+document.getElementById('switchBtn').addEventListener('pointerdown',e=>{e.preventDefault();setWeapon();});
+function jump(){if(onGround){verticalVelocity=7.3;onGround=false;showToast('JUMP');}}
+function slide(){if(slideTimer<=0){slideTimer=.72;player.sliding=true;showToast('SLIDE');}}
+function toggleScope(){scoped=!scoped;document.getElementById('scopeOverlay').style.display=scoped?'block':'none';document.getElementById('scopeBtn').style.borderColor=scoped?'#73e9ee':'#ffffff45';}
+
+// Drag on open space to orbit the follow camera.
+let lookPointer=null,lastLookX=0;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse' && e.button!==2)return; lookPointer=e.pointerId;lastLookX=e.clientX;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(lookPointer===e.pointerId){cameraYaw-= (e.clientX-lastLookX)*.005;lastLookX=e.clientX;}});
+canvas.addEventListener('pointerup',e=>{if(lookPointer===e.pointerId)lookPointer=null;});
+canvas.addEventListener('click',e=>{if(e.button===0)shoot();});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(); input.keys[k]=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+  if(k===' '&&!e.repeat)jump(); if(k==='shift'&&!e.repeat)slide(); if(k==='q'&&!e.repeat)setWeapon(); if(k==='e'&&!e.repeat)toggleScope(); if(k==='f'&&!e.repeat)shoot();
+  if(k==='enter'&&document.activeElement!==document.getElementById('chatInput')){document.getElementById('chatInput').focus();}
+});
+window.addEventListener('keyup',e=>{input.keys[e.key.toLowerCase()]=false;});
+
+function addChat(message,system=false){
+  const feed=document.getElementById('chatFeed'); const el=document.createElement('div'); el.className='chatLine'+(system?' system':''); el.textContent=message; feed.appendChild(el);
+  while(feed.children.length>5)feed.removeChild(feed.firstChild);
+  setTimeout(()=>{if(el.parentNode)el.style.opacity='.72';},9000);
+}
+let toastTimer;
+function showToast(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1250);}
+function spawnClone(){
+  if(clones.length>=5){showToast('CLONE LIMIT REACHED');return;}
+  const clone=makeHumanoid(true); const angle=player.root.rotation.y+Math.PI/2;
+  clone.root.position.copy(player.root.position).add(new THREE.Vector3(Math.sin(angle)*1.8,0,-Math.cos(angle)*1.8));
+  clone.root.rotation.y=player.root.rotation.y; clones.push(clone); addChat('SYSTEM: Clone spawned',true); showToast('CLONE SPAWNED');
+}
+function sendChat(){
+  const field=document.getElementById('chatInput');const value=field.value.trim();if(!value)return;
+  addChat('N/A: '+value);
+  if(value.toLowerCase()==='/spawn clone')spawnClone();
+  else if(value.startsWith('/'))addChat('SYSTEM: Unknown command',true);
+  field.value='';field.blur();
+}
+document.getElementById('sendBtn').addEventListener('click',sendChat);
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendChat();}});
+document.getElementById('fullscreenBtn').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch(e){showToast('FULLSCREEN NOT AVAILABLE');}});
+
+function animateCharacter(ch,dt,blend,now){
+  ch.phase += dt*(5+blend*7);
+  const walk=Math.min(1,blend);
+  const swing=Math.sin(ch.phase)*.62*walk;
+  ch.hipL.rotation.x=swing; ch.hipR.rotation.x=-swing;
+  ch.shoulderL.rotation.x=-swing*.7; ch.shoulderR.rotation.x=swing*.7;
+  ch.rig.position.y=ch.sliding?-.02:Math.sin(now*7+ch.phase)*.025*walk;
+  ch.rig.scale.y=ch.sliding?.62:1;
+  if(ch.swing>0){const v=ch.swing; ch.weaponPivot.rotation.x=-Math.sin((1-v)*Math.PI)*1.5; ch.shoulderR.rotation.x=-1.3*Math.sin((1-v)*Math.PI);ch.swing=Math.max(0,v-dt*3.6);}
+  else ch.weaponPivot.rotation.x=THREE.MathUtils.lerp(ch.weaponPivot.rotation.x,0,dt*10);
+  if(ch.swap>0){ch.weaponPivot.rotation.z=Math.sin((1-ch.swap)*Math.PI)*.8;ch.swap=Math.max(0,ch.swap-dt*3.3);}else ch.weaponPivot.rotation.z=THREE.MathUtils.lerp(ch.weaponPivot.rotation.z,0,dt*8);
+}
+
+const clock=new THREE.Clock();
+function frame(){
+  requestAnimationFrame(frame); const dt=Math.min(clock.getDelta(),.04); const now=clock.elapsedTime;
+  let kx=(input.keys['d']||input.keys['arrowright']?1:0)-(input.keys['a']||input.keys['arrowleft']?1:0);
+  let ky=(input.keys['s']||input.keys['arrowdown']?1:0)-(input.keys['w']||input.keys['arrowup']?1:0);
+  let ix=input.x+kx,iy=input.y+ky; const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
+  const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
+  const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
+  let move=right.multiplyScalar(ix).add(forward.multiplyScalar(-iy));
+  const moving=move.lengthSq()>.015;if(moving)move.normalize();
+  const speed=player.sliding?10.5:5.2;
+  player.root.position.addScaledVector(move,speed*dt);
+  if(moving)player.root.rotation.y=Math.atan2(move.x,-move.z);
+  if(slideTimer>0){slideTimer-=dt;if(slideTimer<=0)player.sliding=false;}
+  verticalVelocity-=18*dt;player.root.position.y+=verticalVelocity*dt;
+  if(player.root.position.y<=0){player.root.position.y=0;verticalVelocity=0;onGround=true;}
+  animateCharacter(player,dt,moving?1:0,now);
+  clones.forEach((c,i)=>{
+    // Clones idle and loosely orbit/follow the player, without colliding with the player.
+    const target=player.root.position.clone().add(new THREE.Vector3(Math.sin(now*.65+i*2)*2.3,0,2.2+i*.8));
+    const diff=target.sub(c.root.position);const d=diff.length();if(d>.1){c.root.position.addScaledVector(diff,Math.min(1,dt*1.35));c.root.rotation.y=Math.atan2(-diff.x,diff.z);}
+    animateCharacter(c,dt,d>.2?.35:0,now+i);
+  });
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.mesh.position.addScaledVector(b.velocity,dt);b.life-=dt;if(b.life<=0){scene.remove(b.mesh);bullets.splice(i,1);}}
+  const dist=scoped?5.1:8.7;const height=scoped?3.4:5.2;
+  const desired=new THREE.Vector3(player.root.position.x+Math.sin(cameraYaw)*dist,player.root.position.y+height,player.root.position.z+Math.cos(cameraYaw)*dist);
+  camera.position.lerp(desired,1-Math.exp(-dt*6));
+  const lookAt=player.root.position.clone().add(new THREE.Vector3(0,1.35,0)).add(forward.clone().multiplyScalar(1.5));camera.lookAt(lookAt);
+  camera.fov=THREE.MathUtils.lerp(camera.fov,scoped?34:64,1-Math.exp(-dt*6));camera.updateProjectionMatrix();
+  document.getElementById('coords').textContent=`(${player.root.position.x.toFixed(2)}, ${player.root.position.y.toFixed(2)}, ${player.root.position.z.toFixed(2)})`;
+  renderer.render(scene,camera);
+}
+frame();
+
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));});
+</script>
+</body>
+</html>
