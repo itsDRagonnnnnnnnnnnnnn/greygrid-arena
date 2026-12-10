@@ -79,7 +79,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <application
-                  android:label="GreyGrid Arena"
+                  android:label="Call Of Warzone"
                   android:icon="@drawable/icon"
                   android:hardwareAccelerated="true">
                   <activity
