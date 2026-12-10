@@ -76,6 +76,24 @@ button.big:active{filter:brightness(.85)}
 .adsRow b{font-size:15px;letter-spacing:2px;color:#f5c400;width:44px}
 .adsMode{flex:1;padding:11px 12px;border-radius:10px;border:2px solid #f5c400;background:#15110a;color:#fff;font-weight:800;font-size:14px;letter-spacing:1px;cursor:pointer}
 .adsMode:active{filter:brightness(.8)}
+#social .sgrid{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;width:min(780px,96vw);height:min(88vh,390px)}
+.pane{background:rgba(12,16,24,.92);border:1px solid rgba(245,196,0,.35);border-radius:14px;padding:12px;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;min-height:0}
+.phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.phead h1{font-size:20px;margin:0}
+.addRow{display:flex;gap:6px;margin-top:6px}
+.addRow input{flex:1;padding:9px 10px;font-size:14px;min-width:0}
+.mini{padding:8px 10px;border:0;border-radius:8px;background:#2a3446;color:#fff;font-weight:800;font-size:12px;cursor:pointer}
+.mini.y{background:#f5c400;color:#111}
+.frow{display:flex;align-items:center;gap:6px;padding:8px;border-radius:9px;background:#151b26;margin-top:6px}
+.fname{flex:1;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}.dot.on{background:#3ddc58}
+#chatHead{font-weight:800;color:#f5c400;font-size:14px;margin-bottom:6px}
+#chatLog{flex:1;overflow-y:auto;touch-action:pan-y;background:#0c1118;border-radius:8px;padding:8px;min-height:60px}
+.msg{font-size:13px;margin:4px 0;word-break:break-word}.msg.me{text-align:right;color:#f5c400}.msg b{color:#9aa4b2}
+#inviteBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;background:#111827;border:2px solid #f5c400;border-radius:12px;padding:8px 12px;display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.85);border:1px solid #f5c400;border-radius:10px;padding:10px 16px;font-weight:700;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#board{position:fixed;left:12px;bottom:46%;font-size:12px;font-weight:800;white-space:pre;text-shadow:0 1px 3px #000;z-index:11;display:none;color:#fff;pointer-events:none}
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:7;opacity:0;background:radial-gradient(circle,transparent 40%,rgba(220,20,20,.6) 100%)}
 #rotate{position:fixed;inset:0;z-index:100;background:#0b0e13;display:none;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:18px;padding:30px}
 @media (orientation:portrait) and (max-width:700px){#rotate{display:flex}}
 </style>
@@ -100,6 +118,8 @@ button.big:active{filter:brightness(.85)}
     <h2>SELECT MODE</h2>
     <button class="mode" id="btnPractice"><b>PRACTICE MODE</b><span>2 still bots &middot; KRM Gloriouz &middot; Assault Knife</span></button>
     <div class="adsRow"><b>ADS</b><button class="adsMode" type="button">Tap to ADS</button></div>
+    <button class="mode" id="btnFfa" style="margin-bottom:8px"><b>FFA</b><span>Online free-for-all with other players</span></button>
+    <button class="big alt" id="btnFriends">FRIENDS, CHAT &amp; 1V1</button>
     <button class="big alt" id="btnHud">CUSTOMIZE HUD</button>
     <button class="big alt" id="btnLogout">LOG OUT</button>
   </div>
@@ -107,6 +127,8 @@ button.big:active{filter:brightness(.85)}
 
 <div id="hud" class="hidden">
   <div id="fps">FPS: 0</div>
+  <div id="board"></div>
+  <div id="hurt"></div>
   <div id="elims">PRACTICE &middot; ELIMS 0</div>
   <div id="feed"></div>
   <div id="vig"></div>
@@ -149,6 +171,21 @@ button.big:active{filter:brightness(.85)}
   <div class="row"><button id="edReset" style="background:#374151;color:#fff">RESET ALL</button><button id="edDone" style="background:#f5c400;color:#111">DONE</button></div>
 </div>
 
+<div id="social" class="screen hidden"><div class="sgrid">
+  <div class="pane">
+    <div class="phead"><h1>FRIENDS</h1><button class="mini" id="socClose">BACK</button></div>
+    <div class="addRow"><input type="text" id="addName" placeholder="Add friend by username" maxlength="16" autocapitalize="off"><button class="mini y" id="addBtn">ADD</button></div>
+    <div class="err" id="addMsg"></div>
+    <div id="reqList"></div><div id="friendList"></div>
+  </div>
+  <div class="pane">
+    <div id="chatHead">Tap CHAT on a friend</div>
+    <div id="chatLog"></div>
+    <div class="addRow"><input type="text" id="chatIn" placeholder="Message" maxlength="200"><button class="mini y" id="chatSend">SEND</button></div>
+  </div>
+</div></div>
+<div id="inviteBar" class="hidden"><span id="inviteTxt"></span><button class="mini y" id="invYes">ACCEPT</button><button class="mini" id="invNo">DECLINE</button></div>
+<div id="toast"></div>
 <div id="rotate">Rotate your phone to landscape to play</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -166,11 +203,21 @@ button.big:active{filter:brightness(.85)}
             ".validate": "newData.hasChildren(['h','t']) && $u.matches(/^[a-z0-9_]{3,16}$/)"
         } } } }
      3. Copy the database URL into FIREBASE_DB_URL below.
+   FRIENDS / CHAT / 1V1 / FFA need these rules instead (paste and Publish):
+   { "rules": {
+       "users": { "$u": { ".read": true, ".write": "!data.exists()",
+         ".validate": "newData.hasChildren(['h','t']) && $u.matches(/^[a-z0-9_]{3,16}$/)" } },
+       "presence": { ".read": true, ".write": true },
+       "friends":  { ".read": true, ".write": true },
+       "friendreq":{ ".read": true, ".write": true },
+       "invites":  { ".read": true, ".write": true },
+       "chat":     { ".read": true, ".write": true },
+       "rooms":    { ".read": true, ".write": true } } }
    Left empty, names are only unique inside each player's own browser.
    ===================================================================== */
 (() => {
 'use strict';
-const FIREBASE_DB_URL = "";
+const FIREBASE_DB_URL = "https://greygrid-arena-default-rtdb.asia-southeast1.firebasedatabase.app";
 
 /* Tweak the guns here */
 const CFG = {
@@ -442,7 +489,7 @@ function mkBot(x,z,name){
   b.tag = new THREE.Sprite(new THREE.SpriteMaterial({map:b.tagTex,transparent:true}));
   b.tag.scale.set(0.9,0.225,1); b.tag.position.set(0,2.1,0); ch.group.add(b.tag);
   drawTag(b);
-  colliders.push({minx:x-0.4,maxx:x+0.4,minz:z-0.4,maxz:z+0.4,top:2});
+  b.col = {minx:x-0.4,maxx:x+0.4,minz:z-0.4,maxz:z+0.4,top:2}; colliders.push(b.col);
   bots.push(b); return b;
 }
 mkBot(-4,2,'BOT 1');
@@ -499,7 +546,7 @@ function layoutLobby(){
 }
 /* ---------------- game state ---------------- */
 const SPAWN = new THREE.Vector3(0,0,14);
-const P = {slide:null,pos:SPAWN.clone(),vy:0,yaw:0,pitch:0,stance:0,eye:1.6,onGround:true,weapon:'krm',mag:CFG.krm.mag,reserve:CFG.krm.reserve,scoped:false,fireCd:0,hp:100};
+const P = {inv:0,dead:false,deadT:0,slide:null,pos:SPAWN.clone(),vy:0,yaw:0,pitch:0,stance:0,eye:1.6,onGround:true,weapon:'krm',mag:CFG.krm.mag,reserve:CFG.krm.reserve,scoped:false,fireCd:0,hp:100};
 const A = {roll:0,slideK:0,kick:0,swap:null,inspect:-1,reload:-1,slash:-1,slashDir:1,slashHit:true,ads:0,bobT:0,bobAmt:0,flashT:0};
 const input = {fire:false,jx:0,jy:0,keys:{}};
 const S = {sens:1,elims:0,t:0,adsHold:false};
@@ -510,7 +557,7 @@ const HIP_KNIFE = {x:0.27,y:-0.17,z:-0.5,rx:0.95,ry:0.2,rz:0};
 
 function resetGame(){
   P.pos.copy(SPAWN); P.vy=0; P.yaw=0; P.pitch=0; P.stance=0; P.eye=1.6; P.onGround=true;
-  P.slide=null; P.weapon='krm'; P.mag=CFG.krm.mag; P.reserve=CFG.krm.reserve; P.scoped=false; P.fireCd=0;
+  P.hp=100; P.dead=false; P.inv=0; P.slide=null; P.weapon='krm'; P.mag=CFG.krm.mag; P.reserve=CFG.krm.reserve; P.scoped=false; P.fireCd=0;
   A.swap=null; A.inspect=-1; A.reload=-1; A.slash=-1; A.kick=0; A.ads=0;
   input.fire=false; S.elims=0;
   for(const b of bots) reviveBot(b);
@@ -570,7 +617,7 @@ function refreshHUD(){
   $('#tabKrm').classList.toggle('on',krmOn);
   $('#tabKnife').classList.toggle('on',!krmOn);
   $('#hpFill').style.width = P.hp+'%'; $('#hpNum').textContent = P.hp;
-  $('#elims').textContent = 'PRACTICE · ELIMS '+S.elims;
+  $('#elims').textContent = MP.active ? MP.label() : 'PRACTICE · ELIMS '+S.elims;
   $('#crosshair').style.display = krmOn ? '' : 'none';
 }
 
@@ -593,6 +640,7 @@ function lerpAngle(a,t,k){
   return a+d*k;
 }
 function updateBots(dt){
+  if(MP.active) return;
   for(const b of bots){
     if(b.alive){
       const ty = Math.atan2(P.pos.x-b.x,P.pos.z-b.z);
@@ -616,7 +664,8 @@ function toggleScope(){
 function scopeDown(){ if(S.adsHold){ if(P.weapon==='krm'&&!A.swap){ P.scoped=true; A.inspect=-1; } } else toggleScope(); }
 function scopeUp(){ if(S.adsHold) P.scoped=false; }
 function doJump(){
-  if(P.slide) return;
+  if(P.dead) return;
+  if(P.slide) P.slide=null;
   if(P.stance===2){ P.stance=0; return; }
   if(P.stance===1) P.stance=0;
   if(P.onGround){ P.vy=5.6; P.onGround=false; }
@@ -644,7 +693,7 @@ function doInspect(){
   A.inspect=0; P.scoped=false;
 }
 function doSwap(to){
-  if(A.swap||A.inspect>=0||A.reload>=0||A.slash>=0) return;
+  if(A.swap){ A.queue = to || (A.swap.to==='krm'?'knife':'krm'); return; }
   to = to || (P.weapon==='krm' ? 'knife' : 'krm');
   if(to===P.weapon) return;
   A.swap={t:0,to,done:false}; A.inspect=-1; A.reload=-1; A.slash=-1; P.scoped=false;
@@ -663,7 +712,7 @@ function finishReload(){
 const ray = new THREE.Raycaster();
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Vector3();
 function shootGun(){
-  if(A.swap||A.reload>=0||P.mag<=0||P.fireCd>0) return;
+  if(P.dead||A.swap||A.reload>=0||P.mag<=0||P.fireCd>0) return;
   P.fireCd = CFG.krm.rate; P.mag--; A.inspect=-1;
   camera.updateMatrixWorld(true); camera.getWorldPosition(_o); camera.getWorldQuaternion(_q);
   vmGun.updateMatrixWorld(true); muzzle.getWorldPosition(_m); _m.applyMatrix4(camera.matrixWorld);
@@ -671,6 +720,7 @@ function shootGun(){
   const spread = lerp(CFG.krm.spreadHip,CFG.krm.spreadAds,A.ads)*(moving?1.4:1)*(P.stance===1?0.8:P.stance===2?0.6:1)*(P.onGround?1:2);
   const targets = wallMeshes.slice();
   for(const b of bots) if(b.alive) for(const m of b.meshes) targets.push(m);
+  for(const k in MP.remotes){ const r=MP.remotes[k]; if(r.alive) for(const m of r.meshes) targets.push(m); }
   const dmgMap = new Map();
   for(let i=0;i<CFG.krm.pellets;i++){
     const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*spread;
@@ -691,14 +741,14 @@ function shootGun(){
     } else _e.copy(_o).addScaledVector(_d,CFG.krm.range);
     tracer(_m,_e);
   }
-  dmgMap.forEach((e,bot)=>damageBot(bot,e.dmg,e.head,e.pt));
+  dmgMap.forEach((e,bot)=>{ if(bot.isRemote) mpHit(bot,e); else damageBot(bot,e.dmg,e.head,e.pt); });
   A.kick = Math.min(1.3,A.kick+0.9); A.flashT = 0.05;
   P.pitch += 0.012+Math.random()*0.008; P.yaw += (Math.random()-0.5)*0.01;
   sfx.shot(); refreshHUD();
   if(P.mag<=0) setTimeout(startReload,250);
 }
 function knifeAttack(){
-  if(A.swap||A.slash>=0||P.fireCd>0) return;
+  if(P.dead||A.swap||A.slash>=0||P.fireCd>0) return;
   P.fireCd = CFG.knife.rate; A.slash=0; A.slashHit=false; A.slashDir=-A.slashDir; A.inspect=-1;
   sfx.swoosh();
 }
@@ -711,6 +761,14 @@ function knifeHit(){
     _e.normalize(); if(_e.dot(_d)<0.55) continue;
     damageBot(b,CFG.knife.dmg,false,_m.set(b.x,1.3,b.z));
   }
+  for(const k in MP.remotes){
+    const r = MP.remotes[k]; if(!r.alive) continue;
+    const rp = r.group.position;
+    _e.set(rp.x,1.1,rp.z).sub(_o); const dist=_e.length();
+    if(dist>CFG.knife.range+0.6) continue;
+    _e.normalize(); if(_e.dot(_d)<0.55) continue;
+    mpHit(r,{dmg:CFG.knife.dmg,head:false,pt:new THREE.Vector3(rp.x,1.3,rp.z)});
+  }
 }
 
 /* ---------------- movement ---------------- */
@@ -718,7 +776,7 @@ function blocked(x,z){
   const r=0.35;
   if(Math.abs(x)>BOUND-r||Math.abs(z)>BOUND-r) return true;
   for(const c of colliders){
-    if(P.pos.y>=c.top-0.05) continue;
+    if(c.off||P.pos.y>=c.top-0.05) continue;
     if(x>c.minx-r&&x<c.maxx+r&&z>c.minz-r&&z<c.maxz+r) return true;
   }
   return false;
@@ -811,18 +869,18 @@ function updateVM(dt){
 function updateGame(dt){
   S.t += dt;
   P.fireCd = Math.max(0,P.fireCd-dt);
-  movePlayer(dt);
+  if(!P.dead) movePlayer(dt);
   if(A.swap){
     A.swap.t += dt;
     if(!A.swap.done&&A.swap.t>=0.14){
       A.swap.done=true; P.weapon=A.swap.to;
       vmGun.visible = P.weapon==='krm'; vmKnife.visible = P.weapon==='knife'; refreshHUD();
     }
-    if(A.swap.t>=0.86) A.swap=null;
+    if(A.swap.t>=0.86){ A.swap=null; if(A.queue&&A.queue!==P.weapon){ const q=A.queue; A.queue=null; doSwap(q); } A.queue=null; }
   }
   if(A.reload>=0){ A.reload+=dt; if(A.reload>=CFG.krm.reload) finishReload(); }
   if(P.weapon==='krm'&&P.mag===0&&A.reload<0&&!A.swap) startReload();
-  if(input.fire){ if(P.weapon==='krm') shootGun(); else knifeAttack(); }
+  if(input.fire&&!P.dead){ if(P.weapon==='krm') shootGun(); else knifeAttack(); }
 
   camera.position.set(P.pos.x,P.pos.y+P.eye,P.pos.z);
   camera.rotation.set(P.pitch,P.yaw,A.roll);
@@ -837,6 +895,179 @@ function updateGame(dt){
   for(const p of puffs) if(p.visible){ p.userData.life-=dt; if(p.userData.life<=0) p.visible=false; else { p.scale.setScalar(1+(0.18-p.userData.life)*8); p.material.opacity=p.userData.life/0.18; } }
   updateVM(dt);
 }
+/* ---------------- ONLINE: database helper ---------------- */
+const DBU = (FIREBASE_DB_URL||'').replace(/\/+$/,'');
+const Net = {
+  on: !!DBU,
+  async req(method,path,body,q){
+    const r = await fetch(DBU+'/'+path+'.json'+(q||''),{method,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
+    if(!r.ok) throw new Error(method+' '+path+' '+r.status);
+    return method==='DELETE' ? null : r.json();
+  },
+  get(p,q){ return this.req('GET',p,undefined,q); },
+  put(p,v){ return this.req('PUT',p,v); },
+  post(p,v){ return this.req('POST',p,v); },
+  del(p){ return this.req('DELETE',p); }
+};
+const meKey = () => (user||'').toLowerCase();
+function toast(t,ms){
+  const e = $('#toast'); e.textContent = t; e.style.opacity = 1;
+  clearTimeout(toast.h); toast.h = setTimeout(()=>{ e.style.opacity = 0; },ms||2800);
+}
+function beat(){ if(Net.on&&user) Net.put('presence/'+meKey(),{t:Date.now(),n:user}).catch(()=>{}); }
+setInterval(beat,10000);
+
+/* ---------------- ONLINE: matches (FFA + 1v1) ---------------- */
+const SPAWNS = [[0,15],[-16,-16],[16,-16],[-16,16],[16,16],[0,-15],[-6,-2],[6,2]];
+const MP = {active:false,room:null,kind:'',k:0,d:0,sendT:0,readT:0,hitT:0,rb:false,hb:false,remotes:{},hurt:0,players:{}};
+MP.label = () => (MP.kind==='ffa' ? 'FFA' : '1V1')+' · K '+MP.k+' · D '+MP.d;
+
+function mkRemote(key,n,s){
+  const ch = buildCharacter();
+  const r = {isRemote:true,key,name:n||key,group:ch.group,mat:ch.mat,torso:ch.torso,pivot:ch.pivot,hp:100,alive:true,meshes:[],
+    tx:s.x,ty:s.y,tz:s.z,tyaw:s.a+Math.PI,st:0,ts:0,seen:performance.now()};
+  ch.group.position.set(s.x,s.y,s.z); ch.group.rotation.y = s.a+Math.PI;
+  gameScene.add(ch.group);
+  ch.group.traverse(o => { if(o.isMesh){ o.userData.bot = r; r.meshes.push(o); } });
+  r.tagCanvas = document.createElement('canvas'); r.tagCanvas.width=128; r.tagCanvas.height=32;
+  r.tagTex = new THREE.CanvasTexture(r.tagCanvas);
+  r.tag = new THREE.Sprite(new THREE.SpriteMaterial({map:r.tagTex,transparent:true}));
+  r.tag.scale.set(0.9,0.225,1); r.tag.position.set(0,2.1,0); ch.group.add(r.tag);
+  drawTag(r);
+  return r;
+}
+function dropRemote(k){
+  const r = MP.remotes[k]; if(!r) return;
+  gameScene.remove(r.group); delete MP.remotes[k];
+}
+function mpHit(r,e){
+  showDmg(e.pt,e.dmg,e.head); hitMarker(false); sfx.hit();
+  Net.post('rooms/'+MP.room+'/hits/'+r.key,{t:'d',f:meKey(),n:user,d:Math.round(e.dmg),ts:Date.now()}).catch(()=>{});
+}
+function mpRespawn(first){
+  const sp = SPAWNS[Math.floor(Math.random()*SPAWNS.length)];
+  P.pos.set(sp[0],0,sp[1]); P.vy=0; P.yaw=Math.atan2(sp[0],sp[1]); P.pitch=0; P.stance=0; P.slide=null; P.onGround=true;
+  P.hp=100; P.dead=false; P.deadT=0; P.inv = first ? 0 : 2; P.mag=CFG.krm.mag; P.reserve=CFG.krm.reserve;
+  A.reload=-1; A.slash=-1; A.inspect=-1; A.roll=0; P.eye=EYE[0];
+  refreshHUD();
+}
+function mpDie(h){
+  P.dead=true; P.deadT=0; P.scoped=false; input.fire=false; MP.d++;
+  feed('Eliminated by '+(h.n||'a player'));
+  Net.post('rooms/'+MP.room+'/hits/'+h.f,{t:'k',f:meKey(),n:user,ts:Date.now()}).catch(()=>{});
+  refreshHUD();
+}
+function mpIncoming(h){
+  if(h.t==='d'){
+    if(P.dead||P.inv>0) return;
+    P.hp = Math.max(0,P.hp-(h.d||0)); MP.hurt = 0.7; refreshHUD();
+    if(P.hp<=0) mpDie(h);
+  } else if(h.t==='k'){
+    MP.k++; feed('You eliminated '+(h.n||'a player')); sfx.kill(); hitMarker(true); refreshHUD();
+  }
+}
+function mpSend(){
+  Net.put('rooms/'+MP.room+'/players/'+meKey(),{n:user,x:+P.pos.x.toFixed(2),y:+P.pos.y.toFixed(2),z:+P.pos.z.toFixed(2),
+    a:+P.yaw.toFixed(2),s:P.slide?1:P.stance,h:P.hp,k:MP.k,d:MP.d,e:P.dead?1:0,ts:Date.now()}).catch(()=>{});
+}
+function mpRead(){
+  MP.rb = true; const room = MP.room;
+  Net.get('rooms/'+room+'/players').then(o => {
+    if(!MP.active||MP.room!==room) return;
+    const now = performance.now(), seenKeys = {}, me = meKey();
+    const board = [{n:user,k:MP.k,d:MP.d}];
+    for(const key in (o||{})){
+      if(key===me) continue;
+      const s = o[key]; if(!s||typeof s!=='object') continue;
+      let r = MP.remotes[key];
+      if(!r) r = MP.remotes[key] = mkRemote(key,s.n,s);
+      if(s.ts!==r.ts){ r.ts = s.ts; r.seen = now; }
+      if(now-r.seen>4000) continue;
+      seenKeys[key] = 1;
+      r.tx=s.x; r.ty=s.y; r.tz=s.z; r.tyaw=s.a+Math.PI; r.st=s.s||0;
+      const dead = !!s.e; r.alive = !dead; r.group.visible = !dead;
+      if(r.hp!==s.h||r.name!==s.n){ r.hp=s.h; r.name=s.n||key; drawTag(r); }
+      board.push({n:r.name,k:s.k||0,d:s.d||0});
+    }
+    for(const k of Object.keys(MP.remotes)) if(!seenKeys[k]) dropRemote(k);
+    board.sort((a,b)=>b.k-a.k||a.d-b.d);
+    $('#board').textContent = board.slice(0,4).map((b,i)=>(i+1)+'. '+b.n+'  '+b.k).join('\n');
+  }).catch(()=>{}).finally(()=>{ MP.rb=false; });
+}
+function mpHits(){
+  MP.hb = true; const room = MP.room;
+  Net.get('rooms/'+room+'/hits/'+meKey()).then(o => {
+    if(!o||!MP.active||MP.room!==room) return;
+    for(const id in o){
+      const h = o[id];
+      Net.del('rooms/'+room+'/hits/'+meKey()+'/'+id).catch(()=>{});
+      if(h&&typeof h==='object') mpIncoming(h);
+    }
+  }).catch(()=>{}).finally(()=>{ MP.hb=false; });
+}
+function mpTick(dt){
+  if(!MP.active) return;
+  if(P.inv>0) P.inv -= dt;
+  MP.hurt = Math.max(0,MP.hurt-dt*1.8); $('#hurt').style.opacity = MP.hurt;
+  if(P.dead){
+    P.deadT += dt;
+    P.eye = lerp(P.eye,0.25,1-Math.exp(-8*dt)); A.roll = lerp(A.roll,0.9,1-Math.exp(-8*dt));
+    if(P.deadT>=3) mpRespawn();
+  }
+  const k = 1-Math.exp(-14*dt);
+  for(const key in MP.remotes){
+    const r = MP.remotes[key], g = r.group;
+    g.position.x = lerp(g.position.x,r.tx,k); g.position.y = lerp(g.position.y,r.ty,k); g.position.z = lerp(g.position.z,r.tz,k);
+    g.rotation.y = lerpAngle(g.rotation.y,r.tyaw,k);
+    g.rotation.x = lerp(g.rotation.x,r.st===2?1.4:0,k);
+    g.scale.y = lerp(g.scale.y,r.st===1?0.75:1,k);
+  }
+  MP.sendT += dt; if(MP.sendT>=0.1){ MP.sendT=0; mpSend(); }
+  MP.readT += dt; if(MP.readT>=0.12&&!MP.rb){ MP.readT=0; mpRead(); }
+  MP.hitT += dt; if(MP.hitT>=0.2&&!MP.hb){ MP.hitT=0; mpHits(); }
+}
+async function pickFfaRoom(){
+  for(let i=1;i<=20;i++){
+    const o = await Net.get('rooms/ffa'+i+'/players');
+    let n = 0; for(const k in (o||{})){ const s=o[k]; if(s&&Date.now()-s.ts<6000) n++; }
+    if(n<8) return 'ffa'+i;
+  }
+  return 'ffa1';
+}
+async function startMatch(kind,room){
+  audio();
+  if(!Net.on){ toast('Online play needs the Firebase link. Put it in FIREBASE_DB_URL in the game file.',4500); return false; }
+  try{
+    if(kind==='ffa') room = await pickFfaRoom();
+    await Net.del('rooms/'+room+'/hits/'+meKey());
+  }catch(e){ toast('Cannot reach the online server. Check your internet.',3500); return false; }
+  for(const k of Object.keys(MP.remotes)) dropRemote(k);
+  MP.active=true; MP.room=room; MP.kind=kind; MP.k=0; MP.d=0; MP.hurt=0;
+  for(const id of ['#menu','#social']) $(id).classList.add('hidden');
+  $('#hud').classList.remove('hidden');
+  resetGame();
+  for(const b of bots){ b.alive=false; b.group.visible=false; b.col.off=true; }
+  mpRespawn(true); refreshHUD(); $('#board').style.display='';
+  mode = 'play';
+  try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+  try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
+  if(!isTouch) lockPointer();
+  mpSend();
+  return true;
+}
+function mpLeave(){
+  if(!MP.active) return;
+  MP.active = false;
+  Net.del('rooms/'+MP.room+'/players/'+meKey()).catch(()=>{});
+  for(const k of Object.keys(MP.remotes)) dropRemote(k);
+  for(const b of bots){ b.group.visible=true; b.col.off=false; reviveBot(b); }
+  P.dead=false; P.hp=100; $('#board').style.display='none'; $('#hurt').style.opacity=0;
+  refreshHUD();
+}
+window.addEventListener('pagehide',()=>{
+  if(MP.active) try{ fetch(DBU+'/rooms/'+MP.room+'/players/'+meKey()+'.json',{method:'DELETE',keepalive:true}); }catch(e){}
+});
+
 /* ---------------- customizable HUD layout ---------------- */
 const DEF = {
   joy:{x:0.13,y:0.72,s:1,o:0.85}, fire:{x:0.84,y:0.58,s:1,o:0.9}, scope:{x:0.71,y:0.36,s:1,o:0.9},
@@ -1011,7 +1242,7 @@ function startPractice(){
 }
 function enterMenu(name){
   user = name; loadLayout(); applyLayout();
-  $('#menuName').textContent = name;
+  $('#menuName').textContent = name; socialStart();
   $('#login').classList.add('hidden'); $('#menu').classList.remove('hidden');
   mode = 'lobby';
 }
@@ -1020,18 +1251,148 @@ $('#btnHud').addEventListener('click',()=>{
   editReturn='lobby'; $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden'); refreshHUD(); setEditing(true);
 });
 $('#btnLogout').addEventListener('click',()=>{
-  Accounts.logout(); user=null; mode='login';
+  socialStop(); Accounts.logout(); user=null; mode='login';
   $('#menu').classList.add('hidden'); $('#login').classList.remove('hidden');
 });
 $('#gear').addEventListener('pointerdown',e=>{ e.preventDefault(); if(!editing) pauseGame(); });
 $('#btnResume').addEventListener('click',resumeGame);
 $('#btnPauseHud').addEventListener('click',()=>{ editReturn='paused'; $('#pause').classList.add('hidden'); setEditing(true); });
 $('#btnLeave').addEventListener('click',()=>{
+  mpLeave();
   $('#pause').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#menu').classList.remove('hidden'); mode='lobby';
   try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
 });
 $('#sens').value = store.get('krm_sens')||'1'; S.sens = parseFloat($('#sens').value)||1;
 $('#sens').addEventListener('input',e=>{ S.sens = parseFloat(e.target.value); store.set('krm_sens',e.target.value); });
+
+/* ---------------- FRIENDS, CHAT, 1v1 INVITES ---------------- */
+const Soc = {h:0,chatH:0,chat:null,sig:'',inv:null};
+function dm(a,b){ return [a,b].sort().join('__'); }
+function mkEl(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined) e.textContent=text; return e; }
+
+function socialStart(){
+  beat(); clearInterval(Soc.h);
+  Soc.h = setInterval(socialPoll,3000); socialPoll();
+}
+function socialStop(){
+  clearInterval(Soc.h); clearInterval(Soc.chatH); Soc.chat=null; Soc.inv=null;
+  $('#inviteBar').classList.add('hidden');
+}
+async function socialPoll(){
+  if(!Net.on||!user||mode==='play'||mode==='paused'||mode==='login') return;
+  try{
+    const inv = await Net.get('invites/'+meKey());
+    if(inv&&inv.room&&Math.abs(Date.now()-inv.t)<600000){
+      Soc.inv = inv; $('#inviteTxt').textContent = inv.f+' invited you to a 1v1';
+      $('#inviteBar').classList.remove('hidden');
+    } else { Soc.inv = null; $('#inviteBar').classList.add('hidden'); }
+  }catch(e){}
+  if(!$('#social').classList.contains('hidden')) loadSocial();
+}
+$('#invYes').addEventListener('click',async()=>{
+  const inv = Soc.inv; if(!inv) return;
+  $('#inviteBar').classList.add('hidden'); Soc.inv = null;
+  try{ await Net.del('invites/'+meKey()); }catch(e){}
+  startMatch('duel',inv.room);
+});
+$('#invNo').addEventListener('click',()=>{
+  $('#inviteBar').classList.add('hidden'); Soc.inv = null;
+  Net.del('invites/'+meKey()).catch(()=>{});
+});
+
+/* friends list */
+async function loadSocial(){
+  if(!Net.on){ $('#addMsg').textContent = 'Online needs the Firebase link (FIREBASE_DB_URL).'; return; }
+  try{
+    const me = meKey();
+    const [fr,rq] = await Promise.all([Net.get('friends/'+me),Net.get('friendreq/'+me)]);
+    const reqL = $('#reqList'); reqL.textContent = '';
+    for(const k in (rq||{})){
+      const row = mkEl('div','frow'); row.appendChild(mkEl('span','fname',(rq[k]&&rq[k].n||k)+' wants to be friends'));
+      const yes = mkEl('button','mini y','ACCEPT'), no = mkEl('button','mini','X');
+      yes.onclick = async()=>{ try{ await Promise.all([Net.put('friends/'+me+'/'+k,1),Net.put('friends/'+k+'/'+me,1),Net.del('friendreq/'+me+'/'+k)]); }catch(e){} loadSocial(); };
+      no.onclick = async()=>{ try{ await Net.del('friendreq/'+me+'/'+k); }catch(e){} loadSocial(); };
+      row.append(yes,no); reqL.appendChild(row);
+    }
+    const keys = Object.keys(fr||{});
+    const pres = await Promise.all(keys.map(k=>Net.get('presence/'+k).catch(()=>null)));
+    const fl = $('#friendList'); fl.textContent = '';
+    if(!keys.length) fl.appendChild(mkEl('div','note','No friends yet. Add one by username above.'));
+    keys.forEach((k,i)=>{
+      const p = pres[i], on = !!(p&&Date.now()-p.t<30000), name = (p&&p.n)||k;
+      const row = mkEl('div','frow'); row.appendChild(mkEl('i','dot'+(on?' on':'')));
+      row.appendChild(mkEl('span','fname',name));
+      const chat = mkEl('button','mini','CHAT'), duel = mkEl('button','mini y','1V1');
+      chat.onclick = ()=>openChat(k,name);
+      duel.onclick = ()=>inviteDuel(k,name);
+      row.append(chat,duel); fl.appendChild(row);
+    });
+  }catch(e){}
+}
+$('#addBtn').addEventListener('click',async()=>{
+  const msg = $('#addMsg'), raw = $('#addName').value.trim(), k = raw.toLowerCase();
+  msg.textContent = '';
+  if(!Net.on){ msg.textContent = 'Online needs the Firebase link (FIREBASE_DB_URL).'; return; }
+  if(!/^[a-z0-9_]{3,16}$/.test(k)){ msg.textContent = 'Type a valid username.'; return; }
+  if(k===meKey()){ msg.textContent = 'That is you.'; return; }
+  try{
+    if(!(await Net.get('users/'+k))){ msg.textContent = 'No player with that username.'; return; }
+    if(await Net.get('friends/'+meKey()+'/'+k)){ msg.textContent = 'Already friends.'; return; }
+    await Net.put('friendreq/'+k+'/'+meKey(),{n:user,t:Date.now()});
+    msg.style.color = '#3ddc58'; msg.textContent = 'Request sent to '+raw+'.'; $('#addName').value = '';
+    setTimeout(()=>{ msg.style.color=''; },2500);
+  }catch(e){ msg.textContent = 'Cannot reach the server.'; }
+});
+
+/* chat */
+function openChat(k,name){
+  Soc.chat = {k,name,ck:dm(meKey(),k)}; Soc.sig = '';
+  $('#chatHead').textContent = 'Chat with '+name; $('#chatLog').textContent = '';
+  clearInterval(Soc.chatH); Soc.chatH = setInterval(loadChat,1500); loadChat();
+}
+async function loadChat(){
+  const c = Soc.chat; if(!c||$('#social').classList.contains('hidden')) return;
+  try{
+    const o = await Net.get('chat/'+c.ck,'?orderBy=%22$key%22&limitToLast=40') || {};
+    if(!Soc.chat||Soc.chat.ck!==c.ck) return;
+    const ids = Object.keys(o).sort(), sig = ids.length+':'+(ids[ids.length-1]||'');
+    if(sig===Soc.sig) return; Soc.sig = sig;
+    const log = $('#chatLog'); log.textContent = '';
+    for(const id of ids){
+      const m = o[id]; if(!m||typeof m!=='object') continue;
+      const mine = (m.f||'').toLowerCase()===meKey();
+      const b = mkEl('div','msg'+(mine?' me':''),''); b.appendChild(mkEl('b','',(mine?'You':m.f)+': ')); b.appendChild(document.createTextNode(String(m.x||'')));
+      log.appendChild(b);
+    }
+    log.scrollTop = log.scrollHeight;
+  }catch(e){}
+}
+async function sendChat(){
+  const c = Soc.chat, inp = $('#chatIn'), text = inp.value.trim();
+  if(!c||!text) return;
+  inp.value = '';
+  try{ await Net.post('chat/'+c.ck,{f:user,x:text.slice(0,200),t:Date.now()}); }catch(e){ toast('Message not sent.'); }
+  loadChat();
+}
+$('#chatSend').addEventListener('click',sendChat);
+$('#chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendChat(); } });
+
+/* 1v1 invite: you enter the duel room and wait, your friend joins when they accept */
+async function inviteDuel(k,name){
+  const room = 'duel_'+dm(meKey(),k);
+  try{ await Net.put('invites/'+k,{f:user,fk:meKey(),room,t:Date.now()}); }catch(e){ toast('Cannot send the invite.'); return; }
+  if(await startMatch('duel',room)) toast('Invite sent. Waiting for '+name+' to join...',5000);
+}
+
+/* menu buttons */
+$('#btnFfa').addEventListener('click',()=>{ startMatch('ffa'); });
+$('#btnFriends').addEventListener('click',()=>{
+  $('#menu').classList.add('hidden'); $('#social').classList.remove('hidden'); $('#addMsg').textContent = ''; loadSocial();
+});
+$('#socClose').addEventListener('click',()=>{
+  $('#social').classList.add('hidden'); $('#menu').classList.remove('hidden');
+  clearInterval(Soc.chatH); Soc.chat = null;
+});
 
 /* ADS mode setting: Hold to ADS / Tap to ADS */
 function showAds(){ document.querySelectorAll('.adsMode').forEach(b=>{ b.textContent = S.adsHold ? 'Hold to ADS' : 'Tap to ADS'; }); }
@@ -1070,6 +1431,7 @@ function loop(now){
   if(mode==='play'){
     updateGame(dt);
   } else if(mode!=='paused') updateLobby(dt);
+  if(MP.active&&(mode==='play'||mode==='paused')) mpTick(dt);
   if(mode==='play'||mode==='paused'){
     renderer.autoClear = true; renderer.render(gameScene,camera);
     renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene,vmCam);
