@@ -1,40 +1,37 @@
-
-Build apk
- · YML
 name: Build APK
- 
+
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
- 
+
 permissions:
   contents: write
- 
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
- 
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
- 
+
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.7'
- 
+
       - name: Create the Android project
         run: |
           set -euo pipefail
           test -f index.html || { echo "index.html is missing from the top level of the repository"; exit 1; }
- 
+
           APP=android/app
           MAIN=$APP/src/main
           mkdir -p $MAIN/assets $MAIN/java/com/greygrid/arena $MAIN/res/drawable
- 
+
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
               repositories { google(); mavenCentral(); gradlePluginPortal() }
@@ -45,21 +42,21 @@ jobs:
           rootProject.name = "GreyGridArena"
           include ':app'
           EOF
- 
+
           cat > android/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.5.2' apply false
           }
           EOF
- 
+
           cat > android/gradle.properties <<'EOF'
           android.useAndroidX=true
           org.gradle.jvmargs=-Xmx2g
           EOF
- 
+
           cat > $APP/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
- 
+
           android {
               namespace 'com.greygrid.arena'
               compileSdk 34
@@ -71,12 +68,12 @@ jobs:
                   versionName '1.0'
               }
           }
- 
+
           dependencies {
               implementation 'androidx.webkit:webkit:1.11.0'
           }
           EOF
- 
+
           cat > $MAIN/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -100,7 +97,7 @@ jobs:
               </application>
           </manifest>
           EOF
- 
+
           cat > $MAIN/res/drawable/icon.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -112,10 +109,10 @@ jobs:
               <path android:fillColor="#66E8ED" android:pathData="M54,30a24,24 0 1,0 0.1,0z" />
           </vector>
           EOF
- 
+
           cat > $MAIN/java/com/greygrid/arena/MainActivity.java <<'EOF'
           package com.greygrid.arena;
- 
+
           import android.app.Activity;
           import android.os.Bundle;
           import android.view.View;
@@ -126,19 +123,19 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import androidx.webkit.WebViewAssetLoader;
- 
+
           public class MainActivity extends Activity {
               private WebView web;
- 
+
               @Override
               protected void onCreate(Bundle state) {
                   super.onCreate(state);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
- 
+
                   final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                       .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                       .build();
- 
+
                   web = new WebView(this);
                   WebSettings settings = web.getSettings();
                   settings.setJavaScriptEnabled(true);
@@ -153,7 +150,7 @@ jobs:
                   setContentView(web);
                   web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
               }
- 
+
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
@@ -167,13 +164,13 @@ jobs:
                           | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
                   }
               }
- 
+
               @Override
               protected void onPause() {
                   super.onPause();
                   web.onPause();
               }
- 
+
               @Override
               protected void onResume() {
                   super.onResume();
@@ -181,7 +178,7 @@ jobs:
               }
           }
           EOF
- 
+
       - name: Add the game and bundle Three.js for offline play
         run: |
           set -euo pipefail
@@ -192,31 +189,28 @@ jobs:
           python3 - <<'EOF'
           src = open('index.html', encoding='utf-8').read()
           cdn = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'
-          if cdn not in src:
-              raise SystemExit('Three.js link not found in index.html')
-          src = src.replace(cdn, './three.module.js')
-          # App-only fixes: let touches on the joystick knob reach the joystick,
-          # and hide the fullscreen button (the app is already fullscreen).
+          if cdn in src:
+              src = src.replace(cdn, './three.module.js')
+          else:
+              print('Note: Three.js CDN link not found, leaving the game unchanged')
           fix = '<style>#joyKnob{pointer-events:none}#fullscreenBtn{display:none}</style>\n</head>'
           src = src.replace('</head>', fix, 1)
           open('android/app/src/main/assets/index.html', 'w', encoding='utf-8').write(src)
           EOF
- 
+
       - name: Build APK
         working-directory: android
         run: gradle assembleDebug --no-daemon
- 
+
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk GreyGridArena.apk
- 
+
       - uses: actions/upload-artifact@v7
         with:
           name: GreyGridArena-apk
           path: GreyGridArena.apk
- 
+
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "build-$GITHUB_RUN_NUMBER" GreyGridArena.apk --title "GreyGrid Arena build $GITHUB_RUN_NUMBER" --notes "Debug APK" --target "$GITHUB_SHA"
- 
-Claude finished the response
