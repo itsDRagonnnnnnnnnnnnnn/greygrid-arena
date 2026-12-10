@@ -26,7 +26,7 @@ button.big:active{filter:brightness(.85)}
 .mode b{display:block;font-size:20px;letter-spacing:2px;color:#f5c400}
 .mode span{font-size:12px;color:#aab3c0}
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
-#lookpad{position:fixed;inset:0;z-index:9;touch-action:none}
+#lookpad{position:fixed;inset:0;z-index:9;touch-action:none;pointer-events:auto}
 .ctl{position:absolute;transform:translate(-50%,-50%) scale(var(--s,1));pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;z-index:12;color:#fff}
 .btn{border-radius:18px;background:rgba(120,140,200,.38);border:2px solid rgba(255,255,255,.3)}
 .btn.on{background:rgba(255,255,255,.4)}
@@ -72,6 +72,10 @@ button.big:active{filter:brightness(.85)}
 #editPanel input[type=range]{flex:1}
 .row{display:flex;gap:8px;margin-top:6px}
 .row button{flex:1;padding:9px;border:0;border-radius:8px;font-weight:800;cursor:pointer}
+.adsRow{display:flex;align-items:center;gap:12px;margin-top:12px}
+.adsRow b{font-size:15px;letter-spacing:2px;color:#f5c400;width:44px}
+.adsMode{flex:1;padding:11px 12px;border-radius:10px;border:2px solid #f5c400;background:#15110a;color:#fff;font-weight:800;font-size:14px;letter-spacing:1px;cursor:pointer}
+.adsMode:active{filter:brightness(.8)}
 #rotate{position:fixed;inset:0;z-index:100;background:#0b0e13;display:none;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:18px;padding:30px}
 @media (orientation:portrait) and (max-width:700px){#rotate{display:flex}}
 </style>
@@ -95,6 +99,7 @@ button.big:active{filter:brightness(.85)}
     <span class="chip" id="menuName">Player</span>
     <h2>SELECT MODE</h2>
     <button class="mode" id="btnPractice"><b>PRACTICE MODE</b><span>2 still bots &middot; KRM Gloriouz &middot; Assault Knife</span></button>
+    <div class="adsRow"><b>ADS</b><button class="adsMode" type="button">Tap to ADS</button></div>
     <button class="big alt" id="btnHud">CUSTOMIZE HUD</button>
     <button class="big alt" id="btnLogout">LOG OUT</button>
   </div>
@@ -128,7 +133,8 @@ button.big:active{filter:brightness(.85)}
 <div id="pause" class="screen hidden">
   <div class="card">
     <h1 style="font-size:22px">PAUSED</h1>
-    <h2>SENSITIVITY</h2>
+    <div class="adsRow"><b>ADS</b><button class="adsMode" type="button">Tap to ADS</button></div>
+    <h2 style="margin-top:14px">SENSITIVITY</h2>
     <input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1" style="width:100%">
     <button class="big" id="btnResume">RESUME</button>
     <button class="big alt" id="btnPauseHud">CUSTOMIZE HUD</button>
@@ -493,10 +499,10 @@ function layoutLobby(){
 }
 /* ---------------- game state ---------------- */
 const SPAWN = new THREE.Vector3(0,0,14);
-const P = {pos:SPAWN.clone(),vy:0,yaw:0,pitch:0,stance:0,eye:1.6,onGround:true,weapon:'krm',mag:CFG.krm.mag,reserve:CFG.krm.reserve,scoped:false,fireCd:0,hp:100};
-const A = {kick:0,swap:null,inspect:-1,reload:-1,slash:-1,slashDir:1,slashHit:true,ads:0,bobT:0,bobAmt:0,flashT:0};
+const P = {slide:null,pos:SPAWN.clone(),vy:0,yaw:0,pitch:0,stance:0,eye:1.6,onGround:true,weapon:'krm',mag:CFG.krm.mag,reserve:CFG.krm.reserve,scoped:false,fireCd:0,hp:100};
+const A = {roll:0,slideK:0,kick:0,swap:null,inspect:-1,reload:-1,slash:-1,slashDir:1,slashHit:true,ads:0,bobT:0,bobAmt:0,flashT:0};
 const input = {fire:false,jx:0,jy:0,keys:{}};
-const S = {sens:1,elims:0,t:0};
+const S = {sens:1,elims:0,t:0,adsHold:false};
 const EYE = [1.6,1.1,0.45], SPEED = [4.6,2.6,1.2];
 const HIP_GUN = {x:0.24,y:-0.23,z:-0.42,rx:0.02,ry:0.05,rz:0};
 const ADS_GUN = {x:0,y:-0.105,z:-0.36,rx:0,ry:0};
@@ -504,7 +510,7 @@ const HIP_KNIFE = {x:0.27,y:-0.17,z:-0.5,rx:0.95,ry:0.2,rz:0};
 
 function resetGame(){
   P.pos.copy(SPAWN); P.vy=0; P.yaw=0; P.pitch=0; P.stance=0; P.eye=1.6; P.onGround=true;
-  P.weapon='krm'; P.mag=CFG.krm.mag; P.reserve=CFG.krm.reserve; P.scoped=false; P.fireCd=0;
+  P.slide=null; P.weapon='krm'; P.mag=CFG.krm.mag; P.reserve=CFG.krm.reserve; P.scoped=false; P.fireCd=0;
   A.swap=null; A.inspect=-1; A.reload=-1; A.slash=-1; A.kick=0; A.ads=0;
   input.fire=false; S.elims=0;
   for(const b of bots) reviveBot(b);
@@ -607,18 +613,38 @@ function toggleScope(){
   if(P.weapon!=='krm'||A.swap) return;
   P.scoped=!P.scoped; A.inspect=-1;
 }
+function scopeDown(){ if(S.adsHold){ if(P.weapon==='krm'&&!A.swap){ P.scoped=true; A.inspect=-1; } } else toggleScope(); }
+function scopeUp(){ if(S.adsHold) P.scoped=false; }
 function doJump(){
+  if(P.slide) return;
   if(P.stance===2){ P.stance=0; return; }
   if(P.stance===1) P.stance=0;
   if(P.onGround){ P.vy=5.6; P.onGround=false; }
 }
-function toggleStance(s){ P.stance = (P.stance===s) ? 0 : s; }
+function toggleStance(s){ P.slide=null; P.stance = (P.stance===s) ? 0 : s; }
+function inputVec(){
+  let fx=input.jx, fy=input.jy; const k=input.keys;
+  if(k.KeyW||k.ArrowUp) fy-=1; if(k.KeyS||k.ArrowDown) fy+=1;
+  if(k.KeyA||k.ArrowLeft) fx-=1; if(k.KeyD||k.ArrowRight) fx+=1;
+  const len=Math.hypot(fx,fy); if(len>1){ fx/=len; fy/=len; }
+  return [fx,fy,Math.min(1,len)];
+}
+function doCrouch(){
+  if(P.slide) return;
+  const v = inputVec();
+  if(P.stance===0 && P.onGround && v[2]>0.5){
+    const s=Math.sin(P.yaw), c=Math.cos(P.yaw);
+    let dx=c*v[0]+s*v[1], dz=-s*v[0]+c*v[1]; const l=Math.hypot(dx,dz)||1;
+    P.slide={t:0,dur:0.85,dx:dx/l,dz:dz/l}; P.stance=1; P.scoped=false; A.inspect=-1;
+    sfx.swoosh();
+  } else toggleStance(1);
+}
 function doInspect(){
   if(A.swap||A.inspect>=0) return;
   A.inspect=0; P.scoped=false;
 }
 function doSwap(to){
-  if(A.swap) return;
+  if(A.swap||A.inspect>=0||A.reload>=0||A.slash>=0) return;
   to = to || (P.weapon==='krm' ? 'knife' : 'krm');
   if(to===P.weapon) return;
   A.swap={t:0,to,done:false}; A.inspect=-1; A.reload=-1; A.slash=-1; P.scoped=false;
@@ -698,22 +724,31 @@ function blocked(x,z){
   return false;
 }
 function movePlayer(dt){
-  let fx=input.jx, fy=input.jy; const k=input.keys;
-  if(k.KeyW||k.ArrowUp) fy-=1; if(k.KeyS||k.ArrowDown) fy+=1;
-  if(k.KeyA||k.ArrowLeft) fx-=1; if(k.KeyD||k.ArrowRight) fx+=1;
-  const len = Math.hypot(fx,fy); if(len>1){ fx/=len; fy/=len; }
-  A.bobAmt = lerp(A.bobAmt,(len>0.1&&P.onGround)?Math.min(1,len):0,1-Math.exp(-10*dt));
-  let sp = SPEED[P.stance];
-  if(P.weapon==='knife') sp*=CFG.knife.speed;
-  if(P.scoped) sp*=0.65;
-  const s=Math.sin(P.yaw), c=Math.cos(P.yaw);
-  const wx = (c*fx + s*fy)*sp*dt;
-  const wz = (-s*fx + c*fy)*sp*dt;
-  if(!blocked(P.pos.x+wx,P.pos.z)) P.pos.x+=wx;
-  if(!blocked(P.pos.x,P.pos.z+wz)) P.pos.z+=wz;
+  const v = inputVec(), fx=v[0], fy=v[1], len=v[2];
+  let wx, wz;
+  if(P.slide){
+    P.slide.t += dt;
+    const spd = lerp(8.5,SPEED[1],ease(Math.min(1,P.slide.t/P.slide.dur)));
+    wx = P.slide.dx*spd*dt; wz = P.slide.dz*spd*dt;
+    A.bobAmt = lerp(A.bobAmt,0,1-Math.exp(-10*dt));
+  } else {
+    A.bobAmt = lerp(A.bobAmt,(len>0.1&&P.onGround)?Math.min(1,len):0,1-Math.exp(-10*dt));
+    let sp = SPEED[P.stance];
+    if(P.weapon==='knife') sp*=CFG.knife.speed;
+    if(P.scoped) sp*=0.65;
+    const s=Math.sin(P.yaw), c=Math.cos(P.yaw);
+    wx = (c*fx + s*fy)*sp*dt;
+    wz = (-s*fx + c*fy)*sp*dt;
+  }
+  let bx_=false, bz_=false;
+  if(!blocked(P.pos.x+wx,P.pos.z)) P.pos.x+=wx; else bx_=true;
+  if(!blocked(P.pos.x,P.pos.z+wz)) P.pos.z+=wz; else bz_=true;
+  if(P.slide && ((bx_&&bz_) || P.slide.t>=P.slide.dur)) P.slide=null;
   P.vy -= 15*dt; P.pos.y += P.vy*dt;
   if(P.pos.y<=0){ P.pos.y=0; P.vy=0; P.onGround=true; }
-  P.eye = lerp(P.eye,EYE[P.stance],1-Math.exp(-12*dt));
+  P.eye = lerp(P.eye,P.slide?0.85:EYE[P.stance],1-Math.exp(-12*dt));
+  A.slideK = lerp(A.slideK,P.slide?1:0,1-Math.exp(-9*dt));
+  A.roll = lerp(A.roll,P.slide?0.07:0,1-Math.exp(-9*dt));
 }
 function look(dx,dy){
   const k = 0.0045*S.sens*lerp(1,0.55,A.ads);
@@ -731,6 +766,7 @@ function updateVM(dt){
   x += Math.sin(A.bobT)*0.009*bk; y += (Math.abs(Math.cos(A.bobT))*0.009-0.004)*bk;
   y += Math.sin(S.t*1.6)*0.0025;
   z += A.kick*0.08; rx += A.kick*0.16; A.kick *= Math.exp(-16*dt);
+  if(A.slideK>0.01){ const k=A.slideK; x += 0.05*k; y -= 0.05*k; rz += 0.35*k; rx += 0.12*k; ry += 0.12*k; }
 
   if(A.swap){
     const t=A.swap.t;
@@ -789,7 +825,7 @@ function updateGame(dt){
   if(input.fire){ if(P.weapon==='krm') shootGun(); else knifeAttack(); }
 
   camera.position.set(P.pos.x,P.pos.y+P.eye,P.pos.z);
-  camera.rotation.set(P.pitch,P.yaw,0);
+  camera.rotation.set(P.pitch,P.yaw,A.roll);
   const fov = lerp(75,50,A.ads);
   if(Math.abs(camera.fov-fov)>0.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
   $('#vig').style.opacity = A.ads*0.9;
@@ -869,9 +905,9 @@ window.addEventListener('pointerup',e=>{ if(drag&&e.pointerId===drag.pid){ drag=
 /* ---------------- on-screen controls ---------------- */
 const actions = {
   fire:{down(){ input.fire=true; },up(){ input.fire=false; }},
-  scope:{down:toggleScope},
+  scope:{down:scopeDown,up:scopeUp},
   jump:{down:doJump},
-  crouch:{down(){ toggleStance(1); }},
+  crouch:{down:doCrouch},
   prone:{down(){ toggleStance(2); }},
   inspect:{down:doInspect},
   swap:{down(){ doSwap(); }}
@@ -933,7 +969,7 @@ window.addEventListener('keydown',e=>{
   input.keys[e.code] = true;
   if(e.repeat) return;
   if(e.code==='Space'){ e.preventDefault(); doJump(); }
-  else if(e.code==='KeyC') toggleStance(1);
+  else if(e.code==='KeyC') doCrouch();
   else if(e.code==='KeyZ') toggleStance(2);
   else if(e.code==='KeyF') doInspect();
   else if(e.code==='KeyQ') doSwap();
@@ -944,9 +980,9 @@ window.addEventListener('keyup',e=>{ input.keys[e.code] = false; });
 window.addEventListener('mousemove',e=>{ if(mode==='play'&&document.pointerLockElement===canvas) look(e.movementX*0.5,e.movementY*0.5); });
 window.addEventListener('mousedown',e=>{
   if(mode!=='play'||document.pointerLockElement!==canvas) return;
-  if(e.button===0) input.fire=true; else if(e.button===2) toggleScope();
+  if(e.button===0) input.fire=true; else if(e.button===2) scopeDown();
 });
-window.addEventListener('mouseup',e=>{ if(e.button===0&&!isTouch) input.fire=false; });
+window.addEventListener('mouseup',e=>{ if(e.button===0&&!isTouch) input.fire=false; if(e.button===2) scopeUp(); });
 window.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{
   if(mode==='play'&&!document.pointerLockElement&&!isTouch) pauseGame();
@@ -956,7 +992,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame
 /* ---------------- screens ---------------- */
 function pauseGame(){
   if(mode!=='play') return;
-  mode = 'paused'; input.fire=false; joyReset(); lookId=null;
+  mode = 'paused'; input.fire=false; joyReset(); lookId=null; if(S.adsHold) P.scoped=false;
   for(const k in input.keys) input.keys[k]=false;
   if(document.pointerLockElement) document.exitPointerLock();
   $('#pause').classList.remove('hidden');
@@ -996,6 +1032,13 @@ $('#btnLeave').addEventListener('click',()=>{
 });
 $('#sens').value = store.get('krm_sens')||'1'; S.sens = parseFloat($('#sens').value)||1;
 $('#sens').addEventListener('input',e=>{ S.sens = parseFloat(e.target.value); store.set('krm_sens',e.target.value); });
+
+/* ADS mode setting: Hold to ADS / Tap to ADS */
+function showAds(){ document.querySelectorAll('.adsMode').forEach(b=>{ b.textContent = S.adsHold ? 'Hold to ADS' : 'Tap to ADS'; }); }
+S.adsHold = store.get('krm_adsmode')==='hold'; showAds();
+document.querySelectorAll('.adsMode').forEach(b=>b.addEventListener('click',()=>{
+  S.adsHold = !S.adsHold; store.set('krm_adsmode',S.adsHold?'hold':'tap'); P.scoped=false; showAds();
+}));
 
 /* login */
 if(!Accounts.remote) $('#loginNote').textContent += ' (Offline mode: names are only remembered on this device. Set FIREBASE_DB_URL in the code for global usernames.)';
