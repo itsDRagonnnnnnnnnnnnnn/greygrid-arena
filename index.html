@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>KRM Practice</title>
+<title>Call Of Warzone</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0e13;color:#fff;font-family:system-ui,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
@@ -103,7 +103,7 @@ button.big:active{filter:brightness(.85)}
 
 <div id="login" class="screen">
   <form class="card" id="loginForm" autocomplete="off">
-    <h1>KRM PRACTICE</h1>
+    <h1 style="font-size:25px">CALL OF WARZONE</h1>
     <h2>CREATE YOUR ACCOUNT</h2>
     <input type="text" id="uname" maxlength="16" placeholder="Username" autocapitalize="off" spellcheck="false">
     <div class="err" id="loginErr"></div>
@@ -415,7 +415,7 @@ function addBox(x,z,w,d,h,color,plain){
 /* ---------------- knife model (used in hand + on the character) ---------------- */
 function buildKnife(){
   const g = new THREE.Group();
-  const steel = new THREE.MeshLambertMaterial({color:0xb9bfc8});
+  const steel = new THREE.MeshLambertMaterial({color:0xb9bfc8,side:THREE.DoubleSide});
   const groove = new THREE.MeshLambertMaterial({color:0x5d636c});
   const blood = new THREE.MeshLambertMaterial({color:0x8e0f10});
   const brass = new THREE.MeshLambertMaterial({color:0xc9a227});
@@ -496,28 +496,51 @@ mkBot(-4,2,'BOT 1');
 mkBot(6,-3,'BOT 2');
 
 /* ---------------- first-person weapons ---------------- */
+function wing(pts,t,x,mat,ry,rz,z0){
+  const sh = new THREE.Shape(); pts.forEach((q,i)=>{ if(i) sh.lineTo(q[0],q[1]); else sh.moveTo(q[0],q[1]); });
+  const geo = new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false});
+  geo.rotateY(Math.PI/2); geo.translate(-t/2,0,0);
+  const m = new THREE.Mesh(geo,mat); m.position.set(x,0,z0||0); m.rotation.set(0,ry||0,rz||0);
+  return m;
+}
 function buildKRM(){
   const g = new THREE.Group();
-  g.add(bx(0.07,0.09,0.44,M.yellow,0,0,0));
-  g.add(bx(0.05,0.025,0.52,M.gray,0,0.058,-0.02));
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.46,10),M.gray);
-  bar.rotation.x = Math.PI/2; bar.position.set(0,0.012,-0.43); g.add(bar);
-  g.add(bx(0.062,0.062,0.2,M.yellow,0,0.012,-0.6));
-  g.add(bx(0.075,0.04,0.1,M.dark,0,0.012,-0.72));
-  g.add(bx(0.012,0.07,0.3,M.yellow,0.052,0.035,-0.3,0,-0.28,0));
-  g.add(bx(0.012,0.07,0.3,M.yellow,-0.052,0.035,-0.3,0,0.28,0));
-  const sp1 = new THREE.Mesh(new THREE.ConeGeometry(0.025,0.2,5),M.yellow);
-  sp1.rotation.x = Math.PI/2-0.35; sp1.position.set(0,0.1,0.18); g.add(sp1);
-  const sp2 = new THREE.Mesh(new THREE.ConeGeometry(0.022,0.18,5),M.yellow);
-  sp2.rotation.x = -Math.PI/2+0.35; sp2.position.set(0,0.095,-0.5); g.add(sp2);
-  g.add(bx(0.05,0.1,0.12,M.dark,0,-0.08,0.04));
-  g.add(bx(0.045,0.12,0.06,M.dark,0,-0.11,0.17,0.3,0,0));
-  g.add(bx(0.05,0.075,0.26,M.gray,0,-0.01,0.3));
+  const gold = new THREE.MeshLambertMaterial({color:0xffcf00,emissive:0x2e2400,side:THREE.DoubleSide});
+  const goldD = new THREE.MeshLambertMaterial({color:0xd9a800,side:THREE.DoubleSide});
+  const white = new THREE.MeshLambertMaterial({color:0xd6d9de});
+  /* gray receiver + light top rail with dark vents */
+  g.add(bx(0.07,0.08,0.5,M.gray,0,0,0));
+  g.add(bx(0.052,0.024,0.42,white,0,0.05,-0.03));
+  for(let i=0;i<5;i++) g.add(bx(0.056,0.012,0.03,M.dark,0,0.064,0.1-i*0.07));
+  /* gold swept wings (both sides, flared out) */
+  const top = [[0,-0.015],[0.08,0.06],[0.3,0.1],[0.55,0.075],[0.8,0.05],[1.03,0.018],[0.6,-0.035],[0.28,-0.06],[0,-0.045]];
+  const low = [[0,-0.04],[0.22,-0.075],[0.5,-0.115],[0.72,-0.085],[0.82,-0.05],[0.4,-0.04]];
+  for(const sx of [-1,1]){
+    g.add(wing(top,0.012,sx*0.05,gold,sx*0.14,sx*-0.12,0.22));
+    g.add(wing(low,0.012,sx*0.048,goldD,sx*0.1,sx*0.1,0.2));
+    g.add(bx(0.006,0.012,0.22,M.red,sx*0.058,0.02,-0.2,0,sx*0.14,0));
+  }
+  /* ribbed dark block in the middle */
+  for(let i=0;i<5;i++) g.add(bx(0.1,0.105,0.016,i%2?M.dark:M.gray,0,0.005,0.03-i*0.03));
+  g.add(bx(0.08,0.07,0.07,M.dark,0,0.0,0.12));
+  /* barrel + gold front shroud + needle spikes */
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.5,10),M.gray);
+  bar.rotation.x = Math.PI/2; bar.position.set(0,0.012,-0.45); g.add(bar);
+  g.add(bx(0.052,0.05,0.2,gold,0,0.012,-0.62));
+  g.add(bx(0.07,0.036,0.07,M.dark,0,0.012,-0.74));
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.022,0.24,4),gold);
+  fin.rotation.x = Math.PI/2-0.42; fin.position.set(0,0.12,0.2); g.add(fin);
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.012,0.3,4),gold);
+  needle.rotation.x = -Math.PI/2+0.22; needle.position.set(0,0.075,-0.66); g.add(needle);
+  /* grip + magazine */
+  g.add(bx(0.05,0.1,0.12,M.dark,0,-0.08,0.06));
+  g.add(bx(0.045,0.12,0.06,M.dark,0,-0.11,0.19,0.3,0,0));
   g.add(bx(0.065,0.05,0.18,M.gray,0,-0.058,-0.3));
-  g.add(bx(0.012,0.022,0.55,M.red,0,-0.07,-0.4));
-  g.add(bx(0.07,0.07,0.09,M.glove,0.012,-0.1,0.17));
+  g.add(bx(0.012,0.022,0.5,M.red,0,-0.075,-0.4));
+  /* hands */
+  g.add(bx(0.07,0.07,0.09,M.glove,0.012,-0.1,0.19));
   g.add(bx(0.08,0.065,0.14,M.glove,0,-0.075,-0.3));
-  g.add(bx(0.065,0.065,0.45,M.glove,0.08,-0.19,0.42,0.45,-0.3,0));
+  g.add(bx(0.065,0.065,0.45,M.glove,0.08,-0.19,0.44,0.45,-0.3,0));
   g.add(bx(0.065,0.065,0.5,M.glove,-0.09,-0.16,-0.1,0.2,0.3,0));
   const muzzle = new THREE.Object3D(); muzzle.position.set(0,0.012,-0.79); g.add(muzzle);
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.28,0.28),new THREE.MeshBasicMaterial({color:0xffcf5a,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
@@ -526,10 +549,18 @@ function buildKRM(){
 }
 const krm = buildKRM();
 const vmGun = krm.group, muzzle = krm.muzzle, flash = krm.flash;
-const vmKnife = buildKnife();
-vmKnife.add(bx(0.07,0.065,0.07,M.glove,0,0.004,0.155));
-vmKnife.add(bx(0.07,0.07,0.4,M.glove,0,-0.05,0.4,0.3,0,0));
-vmGun.scale.setScalar(0.8);
+const vmKnife = new THREE.Group();            /* origin = the middle finger ring */
+const knifeSpin = new THREE.Group(); vmKnife.add(knifeSpin);
+const knifeModel = buildKnife(); knifeModel.position.set(0,0.036,-0.031); knifeSpin.add(knifeModel);
+const fist = new THREE.Group(); vmKnife.add(fist);
+fist.add(bx(0.062,0.058,0.075,M.glove,0,0.047,0.047));
+for(const fz of [-0.026,0,0.026,0.052]) fist.add(bx(0.052,0.013,0.016,M.glove,0,0,fz));
+const finger = new THREE.Group(); vmKnife.add(finger); finger.visible = false;
+finger.add(bx(0.06,0.016,0.016,M.glove,0,0,0));
+finger.add(bx(0.06,0.05,0.06,M.glove,0,-0.04,0.05));
+finger.add(bx(0.014,0.014,0.05,M.glove,-0.04,-0.01,-0.012,0,0.5,0));
+vmKnife.add(bx(0.07,0.07,0.4,M.glove,0,-0.03,0.37,0.3,0,0));
+vmGun.scale.setScalar(0.66);
 vmScene.add(vmGun); vmScene.add(vmKnife);
 vmKnife.visible = false;
 
@@ -551,8 +582,8 @@ const A = {roll:0,slideK:0,kick:0,swap:null,inspect:-1,reload:-1,slash:-1,slashD
 const input = {fire:false,jx:0,jy:0,keys:{}};
 const S = {sens:1,elims:0,t:0,adsHold:false};
 const EYE = [1.6,1.1,0.45], SPEED = [4.6,2.6,1.2];
-const HIP_GUN = {x:0.24,y:-0.23,z:-0.42,rx:0.02,ry:0.05,rz:0};
-const ADS_GUN = {x:0,y:-0.105,z:-0.36,rx:0,ry:0};
+const HIP_GUN = {x:0.24,y:-0.2,z:-0.5,rx:0.03,ry:0.12,rz:0};
+const ADS_GUN = {x:0,y:-0.135,z:-0.42,rx:0,ry:0};
 const HIP_KNIFE = {x:0.27,y:-0.17,z:-0.5,rx:0.95,ry:0.2,rz:0};
 
 function resetGame(){
@@ -693,10 +724,15 @@ function doInspect(){
   A.inspect=0; P.scoped=false;
 }
 function doSwap(to){
-  if(A.swap){ A.queue = to || (A.swap.to==='krm'?'knife':'krm'); return; }
-  to = to || (P.weapon==='krm' ? 'knife' : 'krm');
+  const cur = A.swap ? A.swap.to : P.weapon;
+  to = to || (cur==='krm' ? 'knife' : 'krm');
+  if(A.swap){
+    if(to===A.swap.to) return;
+    if(!A.swap.done && to===P.weapon){ A.swap=null; return; }
+    P.weapon = A.swap.to; vmGun.visible = P.weapon==='krm'; vmKnife.visible = P.weapon==='knife'; A.swap = null;
+  }
   if(to===P.weapon) return;
-  A.swap={t:0,to,done:false}; A.inspect=-1; A.reload=-1; A.slash=-1; P.scoped=false;
+  A.swap = {t:0,to,done:false}; A.inspect=-1; A.reload=-1; A.slash=-1; P.scoped=false;
   sfx.swoosh();
 }
 function startReload(){
@@ -801,7 +837,7 @@ function movePlayer(dt){
   let bx_=false, bz_=false;
   if(!blocked(P.pos.x+wx,P.pos.z)) P.pos.x+=wx; else bx_=true;
   if(!blocked(P.pos.x,P.pos.z+wz)) P.pos.z+=wz; else bz_=true;
-  if(P.slide && ((bx_&&bz_) || P.slide.t>=P.slide.dur)) P.slide=null;
+  if(P.slide && ((bx_&&bz_) || P.slide.t>=P.slide.dur)){ P.slide=null; P.stance=0; }
   P.vy -= 15*dt; P.pos.y += P.vy*dt;
   if(P.pos.y<=0){ P.pos.y=0; P.vy=0; P.onGround=true; }
   P.eye = lerp(P.eye,P.slide?0.85:EYE[P.stance],1-Math.exp(-12*dt));
@@ -817,7 +853,7 @@ function look(dx,dy){
 function updateVM(dt){
   const krmOn = P.weapon==='krm', g = krmOn ? vmGun : vmKnife, B = krmOn ? HIP_GUN : HIP_KNIFE;
   A.ads = lerp(A.ads,(P.scoped&&krmOn&&!A.swap)?1:0,1-Math.exp(-14*dt));
-  let x=B.x,y=B.y,z=B.z,rx=B.rx,ry=B.ry,rz=B.rz;
+  let x=B.x,y=B.y,z=B.z,rx=B.rx,ry=B.ry,rz=B.rz, spinAng=0;
   if(krmOn){ const a=A.ads; x=lerp(x,ADS_GUN.x,a); y=lerp(y,ADS_GUN.y,a); z=lerp(z,ADS_GUN.z,a); rx=lerp(rx,ADS_GUN.rx,a); ry=lerp(ry,ADS_GUN.ry,a); }
   A.bobT += dt*(5+8*A.bobAmt);
   const bk = (1-A.ads*0.85)*A.bobAmt;
@@ -827,14 +863,10 @@ function updateVM(dt){
   if(A.slideK>0.01){ const k=A.slideK; x += 0.05*k; y -= 0.05*k; rz += 0.35*k; rx += 0.12*k; ry += 0.12*k; }
 
   if(A.swap){
+    /* simple equip: current weapon drops down, the new one rises up */
     const t=A.swap.t;
-    if(t<0.14){ const k=ease(t/0.14); y-=0.5*k; rx-=0.4*k; }
-    else {
-      const tau=clamp((t-0.14)/0.72,0,1), sp=ease(clamp((tau-0.08)/0.8,0,1)), arc=Math.sin(Math.PI*tau);
-      y += 0.62*arc - 0.32*(1-Math.min(1,tau*3.5)); z -= 0.12*arc;
-      if(krmOn) rz -= Math.PI*2*sp; else { rx -= Math.PI*2*sp; rz += 0.4*arc; }
-      if(tau>0.85) y -= 0.05*Math.sin((tau-0.85)/0.15*Math.PI);
-    }
+    const k = t<0.15 ? ease(t/0.15) : 1-ease(clamp((t-0.15)/0.28,0,1));
+    y -= 0.45*k; rx -= 0.5*k;
   }
   if(A.inspect>=0){
     A.inspect += dt;
@@ -844,7 +876,7 @@ function updateVM(dt){
       const s = Math.sin(Math.PI*tau);
       x -= 0.09*s; y += 0.03*s;
       if(krmOn){ ry += 1.0*s*Math.cos(tau*Math.PI*2)*1.2 + 0.5*s; rz += 0.35*Math.sin(2*Math.PI*tau); rx += 0.25*Math.sin(Math.PI*tau*2); }
-      else { rz += Math.PI*2*ease(tau); rx += 0.5*s; ry -= 0.6*s; }
+      else { x -= 0.02*s; y += 0.1*s; z -= 0.1*s; rx -= 0.7*s; ry -= 0.1*s; spinAng = Math.PI*2*3*ease(clamp((tau-0.12)/0.76,0,1)); }
     }
   }
   if(A.reload>=0&&krmOn){
@@ -862,6 +894,9 @@ function updateVM(dt){
     }
   }
   g.position.set(x,y,z); g.rotation.set(rx,ry,rz);
+  knifeSpin.rotation.x = spinAng;
+  const spinning = !krmOn && A.inspect>=0;
+  fist.visible = !spinning; finger.visible = spinning;
   if(A.flashT>0){ A.flashT-=dt; flash.visible=true; flash.rotation.z=Math.random()*6; } else flash.visible=false;
 }
 
@@ -872,11 +907,11 @@ function updateGame(dt){
   if(!P.dead) movePlayer(dt);
   if(A.swap){
     A.swap.t += dt;
-    if(!A.swap.done&&A.swap.t>=0.14){
+    if(!A.swap.done&&A.swap.t>=0.15){
       A.swap.done=true; P.weapon=A.swap.to;
       vmGun.visible = P.weapon==='krm'; vmKnife.visible = P.weapon==='knife'; refreshHUD();
     }
-    if(A.swap.t>=0.86){ A.swap=null; if(A.queue&&A.queue!==P.weapon){ const q=A.queue; A.queue=null; doSwap(q); } A.queue=null; }
+    if(A.swap.t>=0.45){ A.swap=null; if(A.queue&&A.queue!==P.weapon){ const q=A.queue; A.queue=null; doSwap(q); } A.queue=null; }
   }
   if(A.reload>=0){ A.reload+=dt; if(A.reload>=CFG.krm.reload) finishReload(); }
   if(P.weapon==='krm'&&P.mag===0&&A.reload<0&&!A.swap) startReload();
@@ -1445,4 +1480,4 @@ requestAnimationFrame(loop);
 })();
 </script>
 </body>
-  </html>
+    </html>
