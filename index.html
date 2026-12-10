@@ -362,11 +362,38 @@ function addBox(x,z,w,d,h,color,plain){
 /* ---------------- knife model (used in hand + on the character) ---------------- */
 function buildKnife(){
   const g = new THREE.Group();
-  g.add(bx(0.032,0.034,0.13,M.dark,0,0,0.06));
-  g.add(bx(0.075,0.014,0.022,M.gray,0,0,-0.012));
-  g.add(bx(0.016,0.05,0.30,M.steel,0,0,-0.18));
-  g.add(bx(0.02,0.012,0.30,M.red,0,-0.026,-0.18));
-  g.add(bx(0.016,0.036,0.036,M.steel,0,0.004,-0.345,Math.PI/4,0,0));
+  const steel = new THREE.MeshLambertMaterial({color:0xb9bfc8});
+  const groove = new THREE.MeshLambertMaterial({color:0x5d636c});
+  const blood = new THREE.MeshLambertMaterial({color:0x8e0f10});
+  const brass = new THREE.MeshLambertMaterial({color:0xc9a227});
+  const wrap = new THREE.MeshLambertMaterial({color:0x4d5e2b});
+  const wrapDk = new THREE.MeshLambertMaterial({color:0x2c3818});
+  /* pointed blade (clip point), pointing forward (-z) */
+  const sh = new THREE.Shape();
+  sh.moveTo(0,-0.024); sh.lineTo(0.22,-0.024); sh.lineTo(0.31,0.002); sh.lineTo(0.24,0.019); sh.lineTo(0,0.024); sh.lineTo(0,-0.024);
+  const bg = new THREE.ExtrudeGeometry(sh,{depth:0.008,bevelEnabled:false});
+  bg.rotateY(Math.PI/2); bg.translate(-0.004,0,-0.03);
+  g.add(new THREE.Mesh(bg,steel));
+  /* groove (fuller) on both sides */
+  for(const sx of [-1,1]) g.add(bx(0.002,0.008,0.2,groove,sx*0.0045,0.004,-0.14));
+  /* blood on both sides */
+  const spots = [[0.0,-0.19,0.014,0.06],[0.004,-0.12,0.012,0.04],[-0.012,-0.24,0.01,0.05],[0.01,-0.28,0.008,0.03],[-0.008,-0.07,0.01,0.025]];
+  for(const sx of [-1,1]) for(const q of spots) g.add(bx(0.0025,q[2],q[3],blood,sx*0.0048,q[0],q[1]));
+  /* tip blood drip */
+  g.add(bx(0.011,0.01,0.03,blood,0,0.0,-0.3));
+  /* guard */
+  g.add(bx(0.03,0.06,0.012,brass,0,0,-0.018));
+  /* wrapped handle */
+  g.add(bx(0.028,0.034,0.13,wrap,0,0,0.05));
+  for(let i=0;i<6;i++) g.add(bx(0.03,0.036,0.008,wrapDk,0,0,-0.005+i*0.02));
+  /* brass knuckle finger rings */
+  g.add(bx(0.034,0.012,0.1,brass,0,-0.026,0.045));
+  for(let i=0;i<4;i++){
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.0125,0.005,6,12),brass);
+    r.rotation.y = Math.PI/2; r.position.set(0,-0.036,0.005+i*0.026); g.add(r);
+  }
+  /* pommel */
+  g.add(bx(0.034,0.04,0.014,brass,0,0,0.12));
   return g;
 }
 
@@ -447,8 +474,8 @@ function buildKRM(){
 const krm = buildKRM();
 const vmGun = krm.group, muzzle = krm.muzzle, flash = krm.flash;
 const vmKnife = buildKnife();
-vmKnife.add(bx(0.06,0.06,0.1,M.glove,0,-0.01,0.07));
-vmKnife.add(bx(0.07,0.07,0.4,M.glove,0,-0.08,0.35,0.3,0,0));
+vmKnife.add(bx(0.07,0.065,0.07,M.glove,0,0.004,0.155));
+vmKnife.add(bx(0.07,0.07,0.4,M.glove,0,-0.05,0.4,0.3,0,0));
 vmGun.scale.setScalar(0.8);
 vmScene.add(vmGun); vmScene.add(vmKnife);
 vmKnife.visible = false;
@@ -473,7 +500,7 @@ const S = {sens:1,elims:0,t:0};
 const EYE = [1.6,1.1,0.45], SPEED = [4.6,2.6,1.2];
 const HIP_GUN = {x:0.24,y:-0.23,z:-0.42,rx:0.02,ry:0.05,rz:0};
 const ADS_GUN = {x:0,y:-0.105,z:-0.36,rx:0,ry:0};
-const HIP_KNIFE = {x:0.3,y:-0.3,z:-0.6,rx:0.55,ry:0.3,rz:0};
+const HIP_KNIFE = {x:0.27,y:-0.17,z:-0.5,rx:0.95,ry:0.2,rz:0};
 
 function resetGame(){
   P.pos.copy(SPAWN); P.vy=0; P.yaw=0; P.pitch=0; P.stance=0; P.eye=1.6; P.onGround=true;
@@ -1013,4 +1040,4 @@ requestAnimationFrame(loop);
 })();
 </script>
 </body>
-</html>
+  </html>
